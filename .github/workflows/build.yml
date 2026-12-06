@@ -13,7 +13,8 @@ jobs:
         with:
           arch: x64
 
-      - name: Create ScriptHookV Lib and Compile
+      - name: Create Lib and Compile ASI
+        shell: cmd
         run: |
           echo LIBRARY ScriptHookV.dll > ScriptHookV.def
           echo EXPORTS >> ScriptHookV.def
