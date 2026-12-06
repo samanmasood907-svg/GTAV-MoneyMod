@@ -1,10 +1,6 @@
 #include <windows.h>
 #include <stdio.h>
 
-typedef unsigned long long Hash;
-typedef int Ped;
-typedef unsigned __int64 UINT64;
-
 #define IMPORT __declspec(dllimport)
 IMPORT void scriptRegister(HMODULE module, void(*LP_SCRIPT_MAIN)());
 IMPORT void scriptUnregister(HMODULE module);
@@ -20,17 +16,11 @@ static inline void nativePush(T val) {
     nativePush64(val64);
 }
 
-template <typename R>
-static inline R invoke(UINT64 hash) {
-    nativeInit(hash);
-    return *(R*)nativeCall();
-}
-
-template <typename R, typename T1>
-static inline R invoke(UINT64 hash, T1 p1) {
+template <typename T1>
+static inline void invokeVoid(UINT64 hash, T1 p1) {
     nativeInit(hash);
     nativePush(p1);
-    return *(R*)nativeCall();
+    nativeCall();
 }
 
 template <typename R, typename T1, typename T2>
@@ -66,8 +56,8 @@ void SaveMoney() {
 }
 
 void ShowNotify(const char* text) {
-    invoke<void, const char*>(0x202709F4C58A0424, "STRING");
-    invoke<void, const char*>(0x6C188BE134E074AA, text);
+    invokeVoid<const char*>(0x202709F4C58A0424, "STRING");
+    invokeVoid<const char*>(0x6C188BE134E074AA, text);
     invoke<int, bool, bool>(0x2ED7843F8F801023, false, false);
 }
 
