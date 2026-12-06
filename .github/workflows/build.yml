@@ -9,9 +9,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Get ScriptHookV SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $url = "https://" + "https://github.com"
-          git clone $url temp_repo
+          gh repo clone crosire/scripthookvdotnet temp_repo -- --depth 1
           mkdir sdk
           mkdir sdk\inc
           mkdir sdk\lib
