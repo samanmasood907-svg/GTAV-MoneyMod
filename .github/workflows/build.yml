@@ -1,6 +1,6 @@
-name: Build ASI Mod
+name: Build ASI
 
-on: [push, workflow_dispatch]
+on: [push]
 
 jobs:
   build:
@@ -8,27 +8,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup MSVC Compiler
-        uses: ilammy/msvc-dev-cmd@v1
+      - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
 
-      - name: Create Lib and Compile ASI
-        shell: cmd
+      - name: Compile
         run: |
-          echo LIBRARY ScriptHookV.dll > ScriptHookV.def
-          echo EXPORTS >> ScriptHookV.def
-          echo scriptRegister >> ScriptHookV.def
-          echo scriptUnregister >> ScriptHookV.def
-          echo scriptWait >> ScriptHookV.def
-          echo nativeInit >> ScriptHookV.def
-          echo nativePush64 >> ScriptHookV.def
-          echo nativeCall >> ScriptHookV.def
+          @"
+          LIBRARY ScriptHookV.dll
+          EXPORTS
+            scriptRegister
+            scriptUnregister
+            scriptWait
+            nativeInit
+            nativePush64
+            nativeCall
+          "@ | Out-File -Encoding ASCII ScriptHookV.def
           lib /def:ScriptHookV.def /out:ScriptHookV.lib /machine:x64
-          cl /LD /O2 /EHsc /D_CRT_SECURE_NO_WARNINGS MoneyTransfer.cpp ScriptHookV.lib user32.lib /Fe:MoneyTransfer.asi
+          cl /LD /O2 MoneyTransfer.cpp ScriptHookV.lib user32.lib /Fe:MoneyTransfer.asi
 
-      - name: Upload MoneyTransfer.asi
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: MoneyTransfer-ASI
           path: MoneyTransfer.asi
