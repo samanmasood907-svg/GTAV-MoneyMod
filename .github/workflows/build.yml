@@ -1,4 +1,4 @@
-name: Build iOS Dylib
+name: Build iOS SHV Mod
 
 on: [push]
 
@@ -9,25 +9,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Clang and LLD
-        run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Install Clang, LLD and LLVM Tools
+        run: sudo apt-get update && sudo apt-get install -y clang lld llvm
 
-      - name: Create Stub LibSystem & Compile
+      - name: Inspect Menyoo & Build Linked MoneyTransfer.shv.dylib
         run: |
-          echo "void dlsym(){} void dlopen(){} void fopen(){} void fprintf(){} void fscanf(){} void fclose(){} void snprintf(){} void getenv(){} int usleep(){return 0;} int pthread_create(){return 0;}" > stub.c
+          echo "=== Menyoo Load Commands ==="
+          llvm-objdump -p Menyoo.shv.dylib | grep -A 3 "LC_LOAD_DYLIB" || true
+          echo "=== ScriptHookV Exports ==="
+          llvm-nm -gU ScriptHookV.dylib | head -n 30 || true
+
+          echo "void fopen(){} void fprintf(){} void fscanf(){} void fclose(){} void snprintf(){} void getenv(){} int mkdir(){return 0;}" > stub.c
           clang -target arm64-apple-ios15.0 -fuse-ld=lld -shared -nostdlib -Wl,-undefined,dynamic_lookup -Wl,-install_name,/usr/lib/libSystem.B.dylib -Wl,-platform_version,ios,15.0,15.0 stub.c -o libSystem.B.dylib
+
+          llvm-install-name-tool -id "@executable_path/Frameworks/ScriptHookV.dylib" ScriptHookV.dylib
+
           clang -target arm64-apple-ios15.0 \
             -fuse-ld=lld \
             -shared \
             -fPIC \
             -nostdlib \
             -L. -lSystem.B \
-            -Wl,-undefined,dynamic_lookup \
+            ScriptHookV.dylib \
+            -Wl,-install_name,@executable_path/Frameworks/MoneyTransfer.shv.dylib \
             -Wl,-platform_version,ios,15.0,15.0 \
             -x c MoneyTransfer.cpp \
-            -o MoneyTransfer.dylib
+            -o MoneyTransfer.shv.dylib
 
       - uses: actions/upload-artifact@v4
         with:
           name: MoneyTransfer-iOS
-          path: MoneyTransfer.dylib
+          path: MoneyTransfer.shv.dylib
