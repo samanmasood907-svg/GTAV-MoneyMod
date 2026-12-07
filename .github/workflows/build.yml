@@ -1,39 +1,17 @@
-name: Build iOS SHV Mod
-
+name: Check Menyoo Structure
 on: [push]
-
 jobs:
-  build:
+  inspect:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install Clang, LLD and LLVM Tools
-        run: sudo apt-get update && sudo apt-get install -y clang lld llvm
-
-      - name: Build Linked MoneyTransfer.shv.dylib
+      - name: Install LLVM
+        run: sudo apt-get update && sudo apt-get install -y llvm
+      - name: Show Exact Menyoo & ScriptHookV Info
         run: |
-          echo "void* __stack_chk_guard = 0; void __stack_chk_fail(){} int __cxa_atexit(){return 0;} void* __dso_handle = 0; void fopen(){} void fprintf(){} void fscanf(){} void fclose(){} void snprintf(){} void getenv(){} int mkdir(){return 0;}" > stub.c
-          clang -target arm64-apple-ios15.0 -fuse-ld=lld -shared -nostdlib -fno-stack-protector -Wl,-undefined,dynamic_lookup -Wl,-install_name,/usr/lib/libSystem.B.dylib -Wl,-platform_version,ios,15.0,15.0 stub.c -o libSystem.B.dylib
-
-          llvm-install-name-tool -id "@executable_path/Frameworks/ScriptHookV.dylib" ScriptHookV.dylib
-
-          clang -target arm64-apple-ios15.0 \
-            -fuse-ld=lld \
-            -shared \
-            -fPIC \
-            -nostdlib \
-            -fno-stack-protector \
-            -L. -lSystem.B \
-            ScriptHookV.dylib \
-            -Wl,-undefined,dynamic_lookup \
-            -Wl,-install_name,@executable_path/Frameworks/MoneyTransfer.shv.dylib \
-            -Wl,-platform_version,ios,15.0,15.0 \
-            -x c MoneyTransfer.cpp \
-            -o MoneyTransfer.shv.dylib
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MoneyTransfer-iOS
-          path: MoneyTransfer.shv.dylib
+          echo "=== MENYOO IMPORTS ==="
+          llvm-nm -u Menyoo.shv.dylib
+          echo "=== MENYOO LIBRARIES ==="
+          llvm-objdump -p Menyoo.shv.dylib | grep -A 2 "LC_LOAD_DYLIB"
+          echo "=== SCRIPTHOOKV EXPORTS ==="
+          llvm-nm -gU ScriptHookV.dylib
