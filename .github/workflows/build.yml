@@ -1,17 +1,38 @@
-name: Check Menyoo Structure
+name: Build iOS SHV Mod
+
 on: [push]
+
 jobs:
-  inspect:
+  build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
-      - name: Install LLVM
-        run: sudo apt-get update && sudo apt-get install -y llvm
-      - name: Show Exact Menyoo & ScriptHookV Info
+
+      - name: Install Clang, LLD and LLVM Tools
+        run: sudo apt-get update && sudo apt-get install -y clang lld llvm
+
+      - name: Build Exact Menyoo-Style Dylib
         run: |
-          echo "=== MENYOO IMPORTS ==="
-          llvm-nm -u Menyoo.shv.dylib
-          echo "=== MENYOO LIBRARIES ==="
-          llvm-objdump -p Menyoo.shv.dylib | grep -A 2 "LC_LOAD_DYLIB"
-          echo "=== SCRIPTHOOKV EXPORTS ==="
-          llvm-nm -gU ScriptHookV.dylib
+          echo "void fopen(){} void fprintf(){} void fscanf(){} void fclose(){} void snprintf(){}" > stub.c
+          clang -target arm64-apple-ios15.0 -fuse-ld=lld -shared -nostdlib -fno-stack-protector -Wl,-install_name,/usr/lib/libSystem.B.dylib -Wl,-platform_version,ios,15.0,15.0 stub.c -o libSystem.B.dylib
+
+          llvm-install-name-tool -id "@rpath/ScriptHookV.dylib" ScriptHookV.dylib
+
+          clang -target arm64-apple-ios15.0 \
+            -fuse-ld=lld \
+            -shared \
+            -fPIC \
+            -nostdlib \
+            -fno-stack-protector \
+            -L. -lSystem.B \
+            ScriptHookV.dylib \
+            -Wl,-install_name,@rpath/MoneyTransfer.shv.dylib \
+            -Wl,-platform_version,ios,15.0,15.0 \
+            -x c MoneyTransfer.cpp \
+            -o MoneyTransfer.shv.dylib
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoneyTransfer-iOS
+          path: MoneyTransfer.shv.dylib
