@@ -1,27 +1,15 @@
 name: Build iOS Dylib
-
 on: [push]
-
 jobs:
   build:
     runs-on: macos-14
-
     steps:
-    - uses: actions/checkout@v4
-
-    - name: Compile MoneyTransfer.dylib for iOS
-      run: |
-        SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
-        clang++ -arch arm64 \
-          -isysroot "$SDK_PATH" \
-          -miphoneos-version-min=15.0 \
-          -dynamiclib \
-          -undefined dynamic_lookup \
-          MoneyTransfer.cpp \
-          -o MoneyTransfer.dylib
-
-    - name: Upload Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: MoneyTransfer-iOS
-        path: MoneyTransfer.dylib
+      - uses: actions/checkout@v4
+      - name: Compile Dylib
+        run: |
+          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          clang++ -arch arm64 -isysroot "$SDK_PATH" -miphoneos-version-min=15.0 -dynamiclib -undefined dynamic_lookup MoneyTransfer.cpp -o MoneyTransfer.dylib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoneyTransfer-iOS
+          path: MoneyTransfer.dylib
