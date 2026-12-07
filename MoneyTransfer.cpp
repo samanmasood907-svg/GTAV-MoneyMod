@@ -29,46 +29,36 @@ void pushArg(T val) {
     nativePush64(v);
 }
 
-u32 getHashKey(const char* str) {
-    nativeInit(0xD24D37CC275948CCULL); // GET_HASH_KEY
-    pushArg(str);
-    return *(u32*)nativeCall();
-}
-
-int readStat(const char* name) {
-    int val = 0;
-    nativeInit(0x767FBC2AC802EF3DULL); // STAT_GET_INT
-    pushArg(getHashKey(name));
-    pushArg(&val);
+int getOnlineWalletCash() {
+    nativeInit(0xA40F9C2623F6A8B5ULL); // NETWORK_GET_VC_WALLET_BALANCE
     pushArg(-1);
+    int w = *(int*)nativeCall();
+    if (w > 0) return w;
+
+    nativeInit(0xA40F9C2623F6A8B5ULL);
+    pushArg(0);
+    return *(int*)nativeCall();
+}
+
+int getOnlineBankCash() {
+    nativeInit(0x76EF28DA05EA395AULL); // NETWORK_GET_VC_BANK_BALANCE
+    return *(int*)nativeCall();
+}
+
+void addOnlineCash(int amount) {
+    if (amount <= 0) return;
+    nativeInit(0x821418C727FCACD7ULL); // NETWORK_EARN_FROM_ROCKSTAR
+    pushArg(amount);
     nativeCall();
-    return val;
 }
 
-void writeStat(const char* name, int val) {
-    if (val < 0) val = 0;
-    nativeInit(0xB3271D7AB655B441ULL); // STAT_SET_INT
-    pushArg(getHashKey(name));
-    pushArg(val);
-    pushArg(1);
+void removeOnlineCash(int amount) {
+    if (amount <= 0) return;
+    nativeInit(0x289016EC778D60E0ULL); // NETWORK_SPENT_CASH_DROP
+    pushArg(amount);
+    pushArg(0);
+    pushArg(0);
     nativeCall();
-}
-
-int getRealCash() {
-    int c0 = readStat("MP0_WALLET_BALANCE");
-    if (c0 > 0) return c0;
-    int c1 = readStat("MP1_WALLET_BALANCE");
-    if (c1 > 0) return c1;
-    int sp = readStat("SP0_TOTAL_CASH");
-    if (sp > 0) return sp;
-    return 0;
-}
-
-void updateRealCash(int newAmount) {
-    if (newAmount < 0) newAmount = 0;
-    writeStat("MP0_WALLET_BALANCE", newAmount);
-    writeStat("MP1_WALLET_BALANCE", newAmount);
-    writeStat("SP0_TOTAL_CASH", newAmount);
 }
 
 void notify(const char* text) {
@@ -155,13 +145,13 @@ int askAmount() {
 }
 
 void ScriptMain() {
-    notify("~g~Live Cash Transfer Ready!");
+    notify("~g~GTA Online Cash Transfer Ready!");
     bool kDown = false, lDown = false, jDown = false;
 
     while (true) {
         scriptWait(0);
 
-        // دوگمەی K: ناردنی پارە (کەمدەبێتەوە لە کاشی یارییەکە)
+        // دوگمەی K: ناردنی کاش بۆ یاریزانی نزیک
         if (GetAsyncKeyState(0x4B) & 0x8000) {
             if (!kDown) {
                 kDown = true;
@@ -170,11 +160,11 @@ void ScriptMain() {
                 } else {
                     int amt = askAmount();
                     if (amt > 0) {
-                        int current = getRealCash();
+                        int current = getOnlineWalletCash();
                         if (current >= amt) {
-                            updateRealCash(current - amt);
+                            removeOnlineCash(amt);
                             char buf[80];
-                            sprintf(buf, "~g~Sent $%d! Cash: $%d", amt, current - amt);
+                            sprintf(buf, "~g~Sent $%d! Cash: $%d", amt, getOnlineWalletCash());
                             notify(buf);
                         } else {
                             notify("~r~Not enough cash!");
@@ -184,7 +174,7 @@ void ScriptMain() {
             }
         } else { kDown = false; }
 
-        // دوگمەی L: وەرگرتنی پارە (زیاد دەبێت بۆ کاشی یارییەکە)
+        // دوگمەی L: وەرگرتنی کاش لە یاریزانی نزیک
         if (GetAsyncKeyState(0x4C) & 0x8000) {
             if (!lDown) {
                 lDown = true;
@@ -193,22 +183,21 @@ void ScriptMain() {
                 } else {
                     int amt = askAmount();
                     if (amt > 0) {
-                        int current = getRealCash();
-                        updateRealCash(current + amt);
+                        addOnlineCash(amt);
                         char buf[80];
-                        sprintf(buf, "~g~Received $%d! Cash: $%d", amt, current + amt);
+                        sprintf(buf, "~g~Received $%d! Cash: $%d", amt, getOnlineWalletCash());
                         notify(buf);
                     }
                 }
             }
         } else { lDown = false; }
 
-        // دوگمەی J: بینینی کاشی ڕاستەقینە
+        // دوگمەی J: بینینی کاش و بانکی ئۆنڵاین
         if (GetAsyncKeyState(0x4A) & 0x8000) {
             if (!jDown) {
                 jDown = true;
-                char buf[80];
-                sprintf(buf, "~b~Cash: ~g~$%d", getRealCash());
+                char buf[96];
+                sprintf(buf, "~g~Cash: $%d ~w~| ~b~Bank: $%d", getOnlineWalletCash(), getOnlineBankCash());
                 notify(buf);
             }
         } else { jDown = false; }
