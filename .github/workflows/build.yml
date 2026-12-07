@@ -1,21 +1,24 @@
-name: Build iOS Dylib
+name: Build iOS Dylib (Fast)
 
 on: [push]
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v4
 
-    - name: Build MoneyTransfer.dylib for iOS
+    - name: Setup Zig Compiler
+      uses: goto-bus-stop/setup-zig@v2
+      with:
+        version: 0.13.0
+
+    - name: Compile MoneyTransfer.dylib for iOS ARM64
       run: |
-        SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
-        clang++ -arch arm64 \
-          -isysroot "$SDK_PATH" \
-          -miphoneos-version-min=15.0 \
-          -dynamiclib \
+        zig c++ -target aarch64-ios \
+          -shared \
+          -fPIC \
           -undefined dynamic_lookup \
           -std=c++17 \
           MoneyTransfer.cpp \
