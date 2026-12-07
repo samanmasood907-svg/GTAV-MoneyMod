@@ -1,39 +1,24 @@
-name: Build iOS SHV Mod
+name: Build Windows ASI
 
 on: [push]
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Clang, LLD and LLVM Tools
-        run: sudo apt-get update && sudo apt-get install -y clang lld llvm
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Build Exact Menyoo-Style Dylib
+      - name: Compile MoneyTransfer.asi
         run: |
-          echo "void fopen(){} void fprintf(){} void fscanf(){} void fclose(){} void snprintf(){}" > stub.c
-          clang -target arm64-apple-ios15.0 -fuse-ld=lld -shared -nostdlib -fno-stack-protector -Wl,-undefined,dynamic_lookup -Wl,-install_name,/usr/lib/libSystem.B.dylib -Wl,-platform_version,ios,15.0,15.0 stub.c -o libSystem.B.dylib
-
-          llvm-install-name-tool -id "@rpath/ScriptHookV.dylib" ScriptHookV.dylib
-
-          clang -target arm64-apple-ios15.0 \
-            -fuse-ld=lld \
-            -shared \
-            -fPIC \
-            -nostdlib \
-            -fno-stack-protector \
-            -L. -lSystem.B \
-            ScriptHookV.dylib \
-            -Wl,-undefined,dynamic_lookup \
-            -Wl,-install_name,@rpath/MoneyTransfer.shv.dylib \
-            -Wl,-platform_version,ios,15.0,15.0 \
-            -x c MoneyTransfer.cpp \
-            -o MoneyTransfer.shv.dylib
+          echo "EXPORTS scriptRegister scriptUnregister scriptWait nativeInit nativePush64 nativeCall" > ScriptHookV.def
+          lib /def:ScriptHookV.def /out:ScriptHookV.lib /machine:x64
+          cl /O2 /MT /LD MoneyTransfer.cpp ScriptHookV.lib /Fe:MoneyTransfer.asi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MoneyTransfer-iOS
-          path: MoneyTransfer.shv.dylib
+          name: MoneyTransfer-ASI
+          path: MoneyTransfer.asi
