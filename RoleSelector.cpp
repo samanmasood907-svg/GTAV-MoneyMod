@@ -112,16 +112,16 @@ void drawRedMarker(float x, float y, float z) {
     nativeCall();
 }
 bool loadModelSafe(u32 model) {
-    nativeInit(0xC0296A2EDF545E92ULL);
+    nativeInit(0xC0296A2EDF545E92ULL); // IS_MODEL_IN_CDIMAGE
     pushArg(model);
     if ((*(int*)nativeCall()) == 0) return false;
 
-    nativeInit(0x963D27A58DF860ACULL);
+    nativeInit(0x963D27A58DF860ACULL); // REQUEST_MODEL
     pushArg(model);
     nativeCall();
 
     for (int i = 0; i < 500; i++) {
-        nativeInit(0x98A4EB5D89A0C952ULL);
+        nativeInit(0x98A4EB5D89A0C952ULL); // HAS_MODEL_LOADED
         pushArg(model);
         if ((*(int*)nativeCall()) != 0) return true;
         scriptWait(10);
@@ -136,22 +136,22 @@ void changeModel(const char* modelName) {
         return;
     }
 
-    nativeInit(0x4F8644AF03D0E0D6ULL);
+    nativeInit(0x4F8644AF03D0E0D6ULL); // PLAYER_ID
     int player = *(int*)nativeCall();
 
-    nativeInit(0x00A1CADD00108836ULL);
+    nativeInit(0x00A1CADD00108836ULL); // SET_PLAYER_MODEL
     pushArg(player);
     pushArg(model);
     nativeCall();
 
-    nativeInit(0xD80958FC74E988A6ULL);
+    nativeInit(0xD80958FC74E988A6ULL); // PLAYER_PED_ID
     int newPed = *(int*)nativeCall();
 
-    nativeInit(0x45EEE61580806D63ULL);
+    nativeInit(0x45EEE61580806D63ULL); // SET_PED_DEFAULT_COMPONENT_VARIATION
     pushArg(newPed);
     nativeCall();
 
-    nativeInit(0xE532F5D78798DAABULL);
+    nativeInit(0xE532F5D78798DAABULL); // SET_MODEL_AS_NO_LONGER_NEEDED
     pushArg(model);
     nativeCall();
 }
@@ -166,52 +166,71 @@ void spawnPoliceVehicle(const char* vehName) {
     }
 
     if (lastSpawnedVeh != 0) {
-        nativeInit(0x7239B21A38F536BAULL);
+        nativeInit(0x7239B21A38F536BAULL); // DOES_ENTITY_EXIST
         pushArg(lastSpawnedVeh);
         if ((*(int*)nativeCall()) != 0) {
-            nativeInit(0xEA386986E786A54FULL);
+            nativeInit(0xEA386986E786A54FULL); // DELETE_VEHICLE
             pushArg(&lastSpawnedVeh);
             nativeCall();
         }
         lastSpawnedVeh = 0;
     }
 
-    nativeInit(0x957838AAF91BD12DULL);
-    pushArg(446.5f);
-    pushArg(-1019.0f);
-    pushArg(28.5f);
-    pushArg(6.0f);
-    pushArg(0); pushArg(0); pushArg(0); pushArg(0); pushArg(0);
-    nativeCall();
+    nativeInit(0x19AAC8F07BFEC53EULL); // IS_MODEL_A_VEHICLE
+    pushArg(model);
+    if ((*(int*)nativeCall()) == 0) {
+        notify("~r~Not a valid vehicle model!");
+        return;
+    }
 
-    nativeInit(0xD80958FC74E988A6ULL);
+    nativeInit(0xD80958FC74E988A6ULL); // PLAYER_PED_ID
     int ped = *(int*)nativeCall();
 
-    nativeInit(0xAF35D0D2583051B0ULL);
-    pushArg(model);
-    pushArg(446.5f);
-    pushArg(-1019.0f);
-    pushArg(28.5f);
-    pushArg(90.0f);
+    nativeInit(0x3FEF770D40960D5AULL); // GET_ENTITY_COORDS
+    pushArg(ped);
     pushArg(1);
-    pushArg(0);
+    Vector3 pPos = *(Vector3*)nativeCall();
+
+    nativeInit(0xE83D4F9BA2A38914ULL); // GET_ENTITY_HEADING
+    pushArg(ped);
+    float heading = *(float*)nativeCall();
+
+    float rad = heading * 0.0174532925f;
+    float spawnX = pPos.x - sinf(rad) * 3.5f;
+    float spawnY = pPos.y + cosf(rad) * 3.5f;
+    float spawnZ = pPos.z + 0.5f;
+
+    nativeInit(0x07503F7948F491A7ULL); // REQUEST_COLLISION_AT_COORD
+    pushArg(spawnX);
+    pushArg(spawnY);
+    pushArg(spawnZ);
+    nativeCall();
+
+    nativeInit(0xAF35D0D2583051B0ULL); // CREATE_VEHICLE
+    pushArg(model);
+    pushArg(spawnX);
+    pushArg(spawnY);
+    pushArg(spawnZ);
+    pushArg(heading);
+    pushArg(0); // isNetwork = 0 (زۆر گرنگە بۆ وەشانی مۆبایل و ئۆفلاین)
+    pushArg(0); // bScriptHostVeh = 0
     pushArg(0);
     int veh = *(int*)nativeCall();
 
     if (veh != 0) {
         lastSpawnedVeh = veh;
 
-        nativeInit(0x49733E92263139D1ULL);
+        nativeInit(0x49733E92263139D1ULL); // SET_VEHICLE_ON_GROUND_PROPERLY
         pushArg(veh);
         nativeCall();
 
-        nativeInit(0xF75B0D629E1C063DULL);
+        nativeInit(0xF75B0D629E1C063DULL); // SET_PED_INTO_VEHICLE
         pushArg(ped);
         pushArg(veh);
         pushArg(-1);
         nativeCall();
 
-        nativeInit(0xE532F5D78798DAABULL);
+        nativeInit(0xE532F5D78798DAABULL); // SET_MODEL_AS_NO_LONGER_NEEDED
         pushArg(model);
         nativeCall();
 
