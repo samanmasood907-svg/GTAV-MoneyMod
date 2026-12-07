@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <cstdio>
+#include <cstring>
 #include <cmath>
 
 typedef unsigned long long u64;
@@ -24,7 +25,7 @@ struct Vector3 {
 template <typename T>
 void pushArg(T val) {
     u64 v = 0;
-    *(T*)(&v) = val;
+    std::memcpy(&v, &val, sizeof(T));
     nativePush64(v);
 }
 
@@ -46,23 +47,6 @@ void notify(const char* text) {
     nativeInit(0x2ED7843F8F801023ULL);
     pushArg(0);
     pushArg(1);
-    nativeCall();
-}
-
-void showHelpText(const char* text) {
-    nativeInit(0x8509B634FBE7DA11ULL);
-    pushArg("STRING");
-    nativeCall();
-
-    nativeInit(0x6C188BE134E074AAULL);
-    pushArg(text);
-    nativeCall();
-
-    nativeInit(0x238FFE5C7B0498A6ULL);
-    pushArg(0);
-    pushArg(0);
-    pushArg(1);
-    pushArg(-1);
     nativeCall();
 }
 
@@ -127,18 +111,29 @@ void drawRedMarker(float x, float y, float z) {
     pushArg((u64)0); pushArg((u64)0); pushArg(0);
     nativeCall();
 }
-void changeModel(const char* modelName) {
-    u32 model = getHashKey(modelName);
+bool loadModelSafe(u32 model) {
+    nativeInit(0xC0296A2EDF545E92ULL);
+    pushArg(model);
+    if ((*(int*)nativeCall()) == 0) return false;
 
     nativeInit(0x963D27A58DF860ACULL);
     pushArg(model);
     nativeCall();
 
-    for (int i = 0; i < 60; i++) {
+    for (int i = 0; i < 500; i++) {
         nativeInit(0x98A4EB5D89A0C952ULL);
         pushArg(model);
-        if ((*(int*)nativeCall()) != 0) break;
-        scriptWait(15);
+        if ((*(int*)nativeCall()) != 0) return true;
+        scriptWait(10);
+    }
+    return false;
+}
+
+void changeModel(const char* modelName) {
+    u32 model = getHashKey(modelName);
+    if (!loadModelSafe(model)) {
+        notify("~r~Failed to load character model!");
+        return;
     }
 
     nativeInit(0x4F8644AF03D0E0D6ULL);
@@ -161,35 +156,51 @@ void changeModel(const char* modelName) {
     nativeCall();
 }
 
+int lastSpawnedVeh = 0;
+
 void spawnPoliceVehicle(const char* vehName) {
     u32 model = getHashKey(vehName);
-
-    nativeInit(0x963D27A58DF860ACULL);
-    pushArg(model);
-    nativeCall();
-
-    for (int i = 0; i < 100; i++) {
-        nativeInit(0x98A4EB5D89A0C952ULL);
-        pushArg(model);
-        if ((*(int*)nativeCall()) != 0) break;
-        scriptWait(10);
+    if (!loadModelSafe(model)) {
+        notify("~r~Failed to load vehicle model!");
+        return;
     }
+
+    if (lastSpawnedVeh != 0) {
+        nativeInit(0x7239B21A38F536BAULL);
+        pushArg(lastSpawnedVeh);
+        if ((*(int*)nativeCall()) != 0) {
+            nativeInit(0xEA386986E786A54FULL);
+            pushArg(&lastSpawnedVeh);
+            nativeCall();
+        }
+        lastSpawnedVeh = 0;
+    }
+
+    nativeInit(0x957838AAF91BD12DULL);
+    pushArg(446.5f);
+    pushArg(-1019.0f);
+    pushArg(28.5f);
+    pushArg(6.0f);
+    pushArg(0); pushArg(0); pushArg(0); pushArg(0); pushArg(0);
+    nativeCall();
 
     nativeInit(0xD80958FC74E988A6ULL);
     int ped = *(int*)nativeCall();
 
     nativeInit(0xAF35D0D2583051B0ULL);
     pushArg(model);
-    pushArg(450.5f);
-    pushArg(-1017.4f);
-    pushArg(28.4f);
+    pushArg(446.5f);
+    pushArg(-1019.0f);
+    pushArg(28.5f);
     pushArg(90.0f);
     pushArg(1);
-    pushArg(1);
+    pushArg(0);
     pushArg(0);
     int veh = *(int*)nativeCall();
 
     if (veh != 0) {
+        lastSpawnedVeh = veh;
+
         nativeInit(0x49733E92263139D1ULL);
         pushArg(veh);
         nativeCall();
@@ -226,6 +237,7 @@ void giveWeaponHash(u32 weaponHash, int ammo) {
 void removeAllWeapons() {
     nativeInit(0xD80958FC74E988A6ULL);
     int ped = *(int*)nativeCall();
+
     nativeInit(0xF25DF915FA38C5F3ULL);
     pushArg(ped);
     pushArg(1);
@@ -251,7 +263,7 @@ void applySelection(int role, int outfit) {
             notify("~b~Police 3: County Sheriff");
         }
 
-        scriptWait(200);
+        scriptWait(250);
         removeAllWeapons();
         giveWeaponHash(0x678B81B1, 1);
         giveWeaponHash(0x3656C8C1, 1);
@@ -275,7 +287,7 @@ void applySelection(int role, int outfit) {
             notify("~r~Gang 3: Cartel / Vagos");
         }
 
-        scriptWait(200);
+        scriptWait(250);
         removeAllWeapons();
         giveWeaponHash(0x99B507EA, 1);
         giveWeaponHash(0x1B06D571, 200);
@@ -289,7 +301,7 @@ void applySelection(int role, int outfit) {
     }
     else {
         changeModel("a_m_y_hipster_01");
-        scriptWait(200);
+        scriptWait(250);
         removeAllWeapons();
 
         nativeInit(0x32C62AA929C2DA6AULL);
@@ -322,14 +334,22 @@ int isClosePressed() {
     pushArg(22);
     if ((*(int*)nativeCall()) != 0) return 1;
 
-    nativeInit(0x91AEF906BCA88877ULL);
+    nativeInit(0xF3A21BCD95725A4AULL);
     pushArg(0);
     pushArg(22);
     return (*(int*)nativeCall()) != 0;
 }
 
 void enforcePoliceStationZone() {
-    if (activeRole == 0) return;
+    if (activeRole == 0) {
+        nativeInit(0x4F8644AF03D0E0D6ULL);
+        int player = *(int*)nativeCall();
+        nativeInit(0x32C62AA929C2DA6AULL);
+        pushArg(player);
+        pushArg(1);
+        nativeCall();
+        return;
+    }
 
     nativeInit(0xD80958FC74E988A6ULL);
     int ped = *(int*)nativeCall();
@@ -403,9 +423,10 @@ void ScriptMain() {
         int inGarageCircle = (sqrtf(gx * gx + gy * gy + gz * gz) <= 2.5f) ? 1 : 0;
 
         if (isOpen == 0 && activeRole == 0 && inGarageCircle == 1) {
-            char help[96];
-            sprintf(help, "~b~Police Garage:~w~ %s~n~Press ~g~Sprint (A)~w~ to Spawn | ~y~R~w~ to Change Car", policeCarNames[vehIndex]);
-            showHelpText(help);
+            drawRect(0.50f, 0.84f, 0.46f, 0.08f, 0, 0, 0, 200);
+            char help[128];
+            std::snprintf(help, sizeof(help), "~b~Garage:~w~ %s | ~g~Sprint(A)~w~: Spawn | ~y~R~w~: Next", policeCarNames[vehIndex]);
+            drawText(help, 0.28f, 0.82f, 0.38f);
 
             if (isConfirmPressed()) {
                 spawnPoliceVehicle(policeCars[vehIndex]);
@@ -425,17 +446,24 @@ void ScriptMain() {
                     selectedIndex = (selectedIndex + 1) % 7;
                 }
             }
-        } else { rDown = false; }
+        } else {
+            rDown = false;
+        }
 
         if (isOpen == 1) {
-            drawRect(0.50f, 0.48f, 0.44f, 0.42f, 0, 0, 0, 225);
-            drawText("~y~CHOOSE YOUR ROLE (R: Next | A: Select | X: Close)", 0.30f, 0.29f, 0.40f);
+            nativeInit(0xFE99B66D079CF6BCULL);
+            pushArg(0); pushArg(21); pushArg(1); nativeCall();
+            nativeInit(0xFE99B66D079CF6BCULL);
+            pushArg(0); pushArg(22); pushArg(1); nativeCall();
+
+            drawRect(0.50f, 0.48f, 0.46f, 0.42f, 0, 0, 0, 225);
+            drawText("~y~CHOOSE YOUR ROLE (R: Next | A: Select | X: Close)", 0.29f, 0.29f, 0.39f);
 
             for (int i = 0; i < 7; i++) {
-                char line[64];
-                if (i == selectedIndex) sprintf(line, "~g~> %s", items[i]);
-                else sprintf(line, "~w~  %s", items[i]);
-                drawText(line, 0.30f, 0.34f + (i * 0.042f), 0.41f);
+                char line[128];
+                if (i == selectedIndex) std::snprintf(line, sizeof(line), "~g~> %s", items[i]);
+                else std::snprintf(line, sizeof(line), "~w~  %s", items[i]);
+                drawText(line, 0.29f, 0.34f + (i * 0.042f), 0.40f);
             }
 
             if (isClosePressed()) {
