@@ -35,35 +35,52 @@ u32 getHashKey(const char* str) {
     return *(u32*)nativeCall();
 }
 
-int getCash() {
-    int cash = 0;
+int readStat(const char* name) {
+    int val = 0;
     nativeInit(0x767FBC2AC802EF3DULL); // STAT_GET_INT
-    pushArg(getHashKey("MP0_WALLET_BALANCE"));
-    pushArg(&cash);
+    pushArg(getHashKey(name));
+    pushArg(&val);
     pushArg(-1);
     nativeCall();
-    return cash;
+    return val;
 }
 
-void setCash(int amount) {
-    if (amount < 0) amount = 0;
+void writeStat(const char* name, int val) {
+    if (val < 0) val = 0;
     nativeInit(0xB3271D7AB655B441ULL); // STAT_SET_INT
-    pushArg(getHashKey("MP0_WALLET_BALANCE"));
-    pushArg(amount);
+    pushArg(getHashKey(name));
+    pushArg(val);
     pushArg(1);
     nativeCall();
 }
 
+int getRealCash() {
+    int c0 = readStat("MP0_WALLET_BALANCE");
+    if (c0 > 0) return c0;
+    int c1 = readStat("MP1_WALLET_BALANCE");
+    if (c1 > 0) return c1;
+    int sp = readStat("SP0_TOTAL_CASH");
+    if (sp > 0) return sp;
+    return 0;
+}
+
+void updateRealCash(int newAmount) {
+    if (newAmount < 0) newAmount = 0;
+    writeStat("MP0_WALLET_BALANCE", newAmount);
+    writeStat("MP1_WALLET_BALANCE", newAmount);
+    writeStat("SP0_TOTAL_CASH", newAmount);
+}
+
 void notify(const char* text) {
-    nativeInit(0x202709F4C58A0424ULL); // BEGIN_TEXT_COMMAND_THEFEED_POST
+    nativeInit(0x202709F4C58A0424ULL);
     pushArg("STRING");
     nativeCall();
 
-    nativeInit(0x6C188BE134E074AAULL); // ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME
+    nativeInit(0x6C188BE134E074AAULL);
     pushArg(text);
     nativeCall();
 
-    nativeInit(0x2ED7843F8F801023ULL); // END_TEXT_COMMAND_THEFEED_POST_TICKER
+    nativeInit(0x2ED7843F8F801023ULL);
     pushArg(0);
     pushArg(1);
     nativeCall();
@@ -138,13 +155,13 @@ int askAmount() {
 }
 
 void ScriptMain() {
-    notify("~g~Real Cash Transfer Loaded!");
+    notify("~g~Live Cash Transfer Ready!");
     bool kDown = false, lDown = false, jDown = false;
 
     while (true) {
         scriptWait(0);
 
-        // دوگمەی K: ناردنی پارەی ڕاستەقینەی یارییەکە
+        // دوگمەی K: ناردنی پارە (کەمدەبێتەوە لە کاشی یارییەکە)
         if (GetAsyncKeyState(0x4B) & 0x8000) {
             if (!kDown) {
                 kDown = true;
@@ -153,9 +170,9 @@ void ScriptMain() {
                 } else {
                     int amt = askAmount();
                     if (amt > 0) {
-                        int current = getCash();
+                        int current = getRealCash();
                         if (current >= amt) {
-                            setCash(current - amt);
+                            updateRealCash(current - amt);
                             char buf[80];
                             sprintf(buf, "~g~Sent $%d! Cash: $%d", amt, current - amt);
                             notify(buf);
@@ -167,7 +184,7 @@ void ScriptMain() {
             }
         } else { kDown = false; }
 
-        // دوگمەی L: وەرگرتنی پارەی ڕاستەقینەی یارییەکە
+        // دوگمەی L: وەرگرتنی پارە (زیاد دەبێت بۆ کاشی یارییەکە)
         if (GetAsyncKeyState(0x4C) & 0x8000) {
             if (!lDown) {
                 lDown = true;
@@ -176,8 +193,8 @@ void ScriptMain() {
                 } else {
                     int amt = askAmount();
                     if (amt > 0) {
-                        int current = getCash();
-                        setCash(current + amt);
+                        int current = getRealCash();
+                        updateRealCash(current + amt);
                         char buf[80];
                         sprintf(buf, "~g~Received $%d! Cash: $%d", amt, current + amt);
                         notify(buf);
@@ -186,12 +203,12 @@ void ScriptMain() {
             }
         } else { lDown = false; }
 
-        // دوگمەی J: بینینی پارەی کاش
+        // دوگمەی J: بینینی کاشی ڕاستەقینە
         if (GetAsyncKeyState(0x4A) & 0x8000) {
             if (!jDown) {
                 jDown = true;
                 char buf[80];
-                sprintf(buf, "~b~Wallet Cash: ~g~$%d", getCash());
+                sprintf(buf, "~b~Cash: ~g~$%d", getRealCash());
                 notify(buf);
             }
         } else { jDown = false; }
