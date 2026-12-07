@@ -94,7 +94,7 @@ void drawText(const char* text, float x, float y, float scale) {
     pushArg(text);
     nativeCall();
 
-    nativeInit(0{CD015E5BB0D96A57ULL);
+    nativeInit(0xCD015E5BB0D96A57ULL);
     pushArg(x);
     pushArg(y);
     nativeCall();
