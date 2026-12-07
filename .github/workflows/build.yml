@@ -1,33 +1,28 @@
-name: Build ASI
+name: Build iOS Dylib
 
 on: [push]
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: macos-latest
+
     steps:
-      - uses: actions/checkout@v4
+    - uses: actions/checkout@v4
 
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
+    - name: Build MoneyTransfer.dylib for iOS
+      run: |
+        SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+        clang++ -arch arm64 \
+          -isysroot "$SDK_PATH" \
+          -miphoneos-version-min=15.0 \
+          -dynamiclib \
+          -undefined dynamic_lookup \
+          -std=c++17 \
+          MoneyTransfer.cpp \
+          -o MoneyTransfer.dylib
 
-      - name: Compile
-        run: |
-          @"
-          LIBRARY ScriptHookV.dll
-          EXPORTS
-            scriptRegister
-            scriptUnregister
-            scriptWait
-            nativeInit
-            nativePush64
-            nativeCall
-          "@ | Out-File -Encoding ASCII ScriptHookV.def
-          lib /def:ScriptHookV.def /out:ScriptHookV.lib /machine:x64
-          cl /LD /O2 MoneyTransfer.cpp ScriptHookV.lib user32.lib /Fe:MoneyTransfer.asi
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MoneyTransfer-ASI
-          path: MoneyTransfer.asi
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: MoneyTransfer-iOS
+        path: MoneyTransfer.dylib
