@@ -12,15 +12,10 @@ jobs:
       - name: Install Clang, LLD and LLVM Tools
         run: sudo apt-get update && sudo apt-get install -y clang lld llvm
 
-      - name: Inspect Menyoo & Build Linked MoneyTransfer.shv.dylib
+      - name: Build Linked MoneyTransfer.shv.dylib
         run: |
-          echo "=== Menyoo Load Commands ==="
-          llvm-objdump -p Menyoo.shv.dylib | grep -A 3 "LC_LOAD_DYLIB" || true
-          echo "=== ScriptHookV Exports ==="
-          llvm-nm -gU ScriptHookV.dylib | head -n 30 || true
-
-          echo "void fopen(){} void fprintf(){} void fscanf(){} void fclose(){} void snprintf(){} void getenv(){} int mkdir(){return 0;}" > stub.c
-          clang -target arm64-apple-ios15.0 -fuse-ld=lld -shared -nostdlib -Wl,-undefined,dynamic_lookup -Wl,-install_name,/usr/lib/libSystem.B.dylib -Wl,-platform_version,ios,15.0,15.0 stub.c -o libSystem.B.dylib
+          echo "void* __stack_chk_guard = 0; void __stack_chk_fail(){} int __cxa_atexit(){return 0;} void* __dso_handle = 0; void fopen(){} void fprintf(){} void fscanf(){} void fclose(){} void snprintf(){} void getenv(){} int mkdir(){return 0;}" > stub.c
+          clang -target arm64-apple-ios15.0 -fuse-ld=lld -shared -nostdlib -fno-stack-protector -Wl,-install_name,/usr/lib/libSystem.B.dylib -Wl,-platform_version,ios,15.0,15.0 stub.c -o libSystem.B.dylib
 
           llvm-install-name-tool -id "@executable_path/Frameworks/ScriptHookV.dylib" ScriptHookV.dylib
 
@@ -29,6 +24,7 @@ jobs:
             -shared \
             -fPIC \
             -nostdlib \
+            -fno-stack-protector \
             -L. -lSystem.B \
             ScriptHookV.dylib \
             -Wl,-install_name,@executable_path/Frameworks/MoneyTransfer.shv.dylib \
