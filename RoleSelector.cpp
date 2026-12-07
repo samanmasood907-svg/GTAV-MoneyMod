@@ -50,7 +50,7 @@ void notify(const char* text) {
 }
 
 void showHelpText(const char* text) {
-    nativeInit(0x8509B634FBE7DA11ULL); // BEGIN_TEXT_COMMAND_DISPLAY_HELP
+    nativeInit(0x8509B634FBE7DA11ULL);
     pushArg("STRING");
     nativeCall();
 
@@ -58,7 +58,7 @@ void showHelpText(const char* text) {
     pushArg(text);
     nativeCall();
 
-    nativeInit(0x238FFE5C7B0498A6ULL); // END_TEXT_COMMAND_DISPLAY_HELP
+    nativeInit(0x238FFE5C7B0498A6ULL);
     pushArg(0);
     pushArg(0);
     pushArg(1);
@@ -114,15 +114,15 @@ void drawRect(float x, float y, float w, float h, int r, int g, int b, int a) {
 }
 
 void drawRedMarker(float x, float y, float z) {
-    nativeInit(0x28477EC23D892089ULL); // DRAW_MARKER
-    pushArg(1);          // Cylinder
+    nativeInit(0x28477EC23D892089ULL);
+    pushArg(1);
     pushArg(x);
     pushArg(y);
     pushArg(z - 1.0f);
     pushArg(0.0f); pushArg(0.0f); pushArg(0.0f);
     pushArg(0.0f); pushArg(0.0f); pushArg(0.0f);
     pushArg(2.5f); pushArg(2.5f); pushArg(1.0f);
-    pushArg(255); pushArg(0); pushArg(0); pushArg(160); // Red Color
+    pushArg(255); pushArg(0); pushArg(0); pushArg(160);
     pushArg(0); pushArg(0); pushArg(2); pushArg(0);
     pushArg((u64)0); pushArg((u64)0); pushArg(0);
     nativeCall();
@@ -134,11 +134,11 @@ void changeModel(const char* modelName) {
     pushArg(model);
     nativeCall();
 
-    for (int i = 0; i < 50; i++) {
+    for (int i = 0; i < 60; i++) {
         nativeInit(0x98A4EB5D89A0C952ULL);
         pushArg(model);
         if ((*(int*)nativeCall()) != 0) break;
-        scriptWait(20);
+        scriptWait(15);
     }
 
     nativeInit(0x4F8644AF03D0E0D6ULL);
@@ -164,42 +164,49 @@ void changeModel(const char* modelName) {
 void spawnPoliceVehicle(const char* vehName) {
     u32 model = getHashKey(vehName);
 
-    nativeInit(0x963D27A58DF860ACULL); // REQUEST_MODEL
+    nativeInit(0x963D27A58DF860ACULL);
     pushArg(model);
     nativeCall();
 
-    for (int i = 0; i < 60; i++) {
-        nativeInit(0x98A4EB5D89A0C952ULL); // HAS_MODEL_LOADED
+    for (int i = 0; i < 100; i++) {
+        nativeInit(0x98A4EB5D89A0C952ULL);
         pushArg(model);
         if ((*(int*)nativeCall()) != 0) break;
-        scriptWait(20);
+        scriptWait(10);
     }
 
-    nativeInit(0xD80958FC74E988A6ULL); // PLAYER_PED_ID
+    nativeInit(0xD80958FC74E988A6ULL);
     int ped = *(int*)nativeCall();
 
-    nativeInit(0xAF35D0D2583051B0ULL); // CREATE_VEHICLE
+    nativeInit(0xAF35D0D2583051B0ULL);
     pushArg(model);
-    pushArg(454.6f);
+    pushArg(450.5f);
     pushArg(-1017.4f);
     pushArg(28.4f);
     pushArg(90.0f);
+    pushArg(1);
     pushArg(1);
     pushArg(0);
     int veh = *(int*)nativeCall();
 
     if (veh != 0) {
-        nativeInit(0xF75B0D629E1C063DULL); // SET_PED_INTO_VEHICLE
+        nativeInit(0x49733E92263139D1ULL);
+        pushArg(veh);
+        nativeCall();
+
+        nativeInit(0xF75B0D629E1C063DULL);
         pushArg(ped);
         pushArg(veh);
         pushArg(-1);
         nativeCall();
 
-        nativeInit(0xE532F5D78798DAABULL); // SET_MODEL_AS_NO_LONGER_NEEDED
+        nativeInit(0xE532F5D78798DAABULL);
         pushArg(model);
         nativeCall();
 
         notify("~b~Police Vehicle Spawned!");
+    } else {
+        notify("~r~Failed to spawn vehicle!");
     }
 }
 
@@ -225,7 +232,7 @@ void removeAllWeapons() {
     nativeCall();
 }
 
-int activeRole = 2; // 0 = Police, 1 = Gang, 2 = Civilian
+int activeRole = 2;
 
 void applySelection(int role, int outfit) {
     activeRole = role;
@@ -294,15 +301,19 @@ void applySelection(int role, int outfit) {
     }
 }
 int isConfirmPressed() {
-    nativeInit(0x580417101DDB492FULL);
-    pushArg(0);
-    pushArg(21);
-    if ((*(int*)nativeCall()) != 0) return 1;
+    int controls[3] = { 21, 201, 18 };
+    for (int i = 0; i < 3; i++) {
+        nativeInit(0x580417101DDB492FULL);
+        pushArg(0);
+        pushArg(controls[i]);
+        if ((*(int*)nativeCall()) != 0) return 1;
 
-    nativeInit(0x91AEF906BCA88877ULL);
-    pushArg(0);
-    pushArg(21);
-    return (*(int*)nativeCall()) != 0;
+        nativeInit(0xF3A21BCD95725A4AULL);
+        pushArg(0);
+        pushArg(controls[i]);
+        if ((*(int*)nativeCall()) != 0) return 1;
+    }
+    return 0;
 }
 
 int isClosePressed() {
@@ -377,7 +388,6 @@ void ScriptMain() {
 
         enforcePoliceStationZone();
 
-        // بازنە سوورەکەی گەراجی پۆلیسی Mission Row (454.6, -1017.4, 28.4)
         drawRedMarker(454.6f, -1017.4f, 28.4f);
 
         nativeInit(0xD80958FC74E988A6ULL);
@@ -392,7 +402,6 @@ void ScriptMain() {
         float gz = pos.z - 28.4f;
         int inGarageCircle = (sqrtf(gx * gx + gy * gy + gz * gz) <= 2.5f) ? 1 : 0;
 
-        // ئەگەر پۆلیس بێت و لەناو بازنە سوورەکەدا بێت
         if (isOpen == 0 && activeRole == 0 && inGarageCircle == 1) {
             char help[96];
             sprintf(help, "~b~Police Garage:~w~ %s~n~Press ~g~Sprint (A)~w~ to Spawn | ~y~R~w~ to Change Car", policeCarNames[vehIndex]);
@@ -400,7 +409,7 @@ void ScriptMain() {
 
             if (isConfirmPressed()) {
                 spawnPoliceVehicle(policeCars[vehIndex]);
-                scriptWait(500);
+                scriptWait(600);
             }
         }
 
