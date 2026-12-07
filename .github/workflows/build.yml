@@ -16,13 +16,13 @@ jobs:
 
     - name: Compile MoneyTransfer.dylib for iOS ARM64
       run: |
-        zig c++ -target aarch64-ios-none \
+        zig c++ -target aarch64-ios \
           -shared \
           -fPIC \
+          -nostdlib \
           -fno-exceptions \
           -fno-rtti \
           -Wl,-undefined,dynamic_lookup \
-          -std=c++17 \
           MoneyTransfer.cpp \
           -o MoneyTransfer.dylib
 
