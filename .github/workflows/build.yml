@@ -9,18 +9,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Zig
-        uses: goto-bus-stop/setup-zig@v2
-        with:
-          version: 0.13.0
+      - name: Install Clang and LLD
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+
+      - name: Download iOS SDK
+        run: |
+          git clone --depth 1 https://github.com
+          SDK=$(ls -d sdks/iPhoneOS*.sdk | tail -n 1)
+          echo "SDK_PATH=$SDK" >> $GITHUB_ENV
 
       - name: Compile Dylib
         run: |
-          zig cc -x c -target aarch64-ios \
+          clang -target arm64-apple-ios15.0 \
+            -isysroot "$SDK_PATH" \
+            -fuse-ld=lld \
             -shared \
             -fPIC \
             -Wl,-undefined,dynamic_lookup \
-            MoneyTransfer.cpp \
+            -x c MoneyTransfer.cpp \
             -o MoneyTransfer.dylib
 
       - uses: actions/upload-artifact@v4
