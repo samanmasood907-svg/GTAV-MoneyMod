@@ -1,4 +1,4 @@
-name: Build PoliceRobbery ASI
+name: Build KurdRP ASI
 
 on: [push]
 
@@ -12,7 +12,7 @@ jobs:
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Compile PoliceRobbery.asi
+      - name: Compile KurdRP.asi
         shell: cmd
         run: |
           (
@@ -23,11 +23,12 @@ jobs:
             echo nativeInit
             echo nativePush64
             echo nativeCall
+            echo worldGetAllObjects
           ) > ScriptHookV.def
           lib /def:ScriptHookV.def /out:ScriptHookV.lib /machine:x64
-          cl /O2 /MT /D_CRT_SECURE_NO_WARNINGS /LD PoliceRobbery.cpp ScriptHookV.lib user32.lib /Fe:PoliceRobbery.asi
+          cl /O2 /MT /D_CRT_SECURE_NO_WARNINGS /LD KurdRP.cpp ScriptHookV.lib user32.lib /Fe:KurdRP.asi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PoliceRobbery-ASI
-          path: PoliceRobbery.asi
+          name: KurdRP-ASI
+          path: KurdRP.asi
