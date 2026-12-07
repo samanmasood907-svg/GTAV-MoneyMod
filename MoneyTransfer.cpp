@@ -1,15 +1,22 @@
-#include <cstdio>
-#include <cstdlib>
-#include <string>
-
 typedef unsigned long long u64;
+typedef unsigned long size_t;
+struct FILE;
 
-extern "C" void scriptRegister(void* module, void(*LP_SCRIPT_MAIN)());
-extern "C" void scriptUnregister(void* module);
-extern "C" void scriptWait(unsigned long time);
-extern "C" void nativeInit(u64 hash);
-extern "C" void nativePush64(u64 val);
-extern "C" u64* nativeCall();
+extern "C" {
+    FILE* fopen(const char* filename, const char* mode);
+    int fprintf(FILE* stream, const char* format, ...);
+    int fscanf(FILE* stream, const char* format, ...);
+    int fclose(FILE* stream);
+    int snprintf(char* str, size_t size, const char* format, ...);
+    char* getenv(const char* name);
+
+    void scriptRegister(void* module, void(*LP_SCRIPT_MAIN)());
+    void scriptUnregister(void* module);
+    void scriptWait(unsigned long time);
+    void nativeInit(u64 hash);
+    void nativePush64(u64 val);
+    u64* nativeCall();
+}
 
 template <typename T>
 void pushArg(T val) {
@@ -18,7 +25,6 @@ void pushArg(T val) {
     nativePush64(v);
 }
 
-// پشکنینی دوگمەکان بە هەردوو شێوازی ئاسایی و ناچالاککراو (بۆ دوگمەکانی سەر شاشەی مۆبایل)
 bool isControlPressed(int index, int control) {
     nativeInit(0xF3A21BCD95725A4A); // IS_CONTROL_PRESSED
     pushArg(index);
@@ -60,16 +66,19 @@ void notify(const char* text) {
 
 int balance = 5000;
 
-std::string getIniPath() {
+void getIniPath(char* outPath, size_t size) {
     const char* home = getenv("HOME");
     if (home) {
-        return std::string(home) + "/Documents/GTAV/MyMoney.ini";
+        snprintf(outPath, size, "%s/Documents/GTAV/MyMoney.ini", home);
+    } else {
+        snprintf(outPath, size, "MyMoney.ini");
     }
-    return "MyMoney.ini";
 }
 
 void saveMoney() {
-    FILE* f = fopen(getIniPath().c_str(), "w");
+    char path[512];
+    getIniPath(path, sizeof(path));
+    FILE* f = fopen(path, "w");
     if (f) {
         fprintf(f, "%d", balance);
         fclose(f);
@@ -77,7 +86,9 @@ void saveMoney() {
 }
 
 void loadMoney() {
-    FILE* f = fopen(getIniPath().c_str(), "r");
+    char path[512];
+    getIniPath(path, sizeof(path));
+    FILE* f = fopen(path, "r");
     if (f) {
         fscanf(f, "%d", &balance);
         fclose(f);
@@ -120,7 +131,6 @@ void ScriptMain() {
     }
 }
 
-// خاڵی دەستپێک بۆ سیستەمی iOS
 __attribute__((constructor))
 void init_mod() {
     scriptRegister((void*)&init_mod, ScriptMain);
