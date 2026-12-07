@@ -14,15 +14,14 @@ jobs:
 
       - name: Create Stub LibSystem & Compile
         run: |
-          echo "void fopen(){} void fprintf(){} void fscanf(){} void fclose(){} void snprintf(){} void getenv(){}" > stub.c
-          clang -target arm64-apple-ios15.0 -fuse-ld=lld -shared -Wl,-install_name,/usr/lib/libSystem.B.dylib -Wl,-platform_version,ios,15.0,15.0 stub.c -o libSystem.B.dylib
+          echo "void dlsym(){} void dlopen(){} void fopen(){} void fprintf(){} void fscanf(){} void fclose(){} void snprintf(){} void getenv(){} int usleep(){return 0;} int pthread_create(){return 0;}" > stub.c
+          clang -target arm64-apple-ios15.0 -fuse-ld=lld -shared -nostdlib -Wl,-install_name,/usr/lib/libSystem.B.dylib -Wl,-platform_version,ios,15.0,15.0 stub.c -o libSystem.B.dylib
           clang -target arm64-apple-ios15.0 \
             -fuse-ld=lld \
             -shared \
             -fPIC \
             -nostdlib \
             -L. -lSystem.B \
-            -Wl,-undefined,dynamic_lookup \
             -Wl,-platform_version,ios,15.0,15.0 \
             -x c MoneyTransfer.cpp \
             -o MoneyTransfer.dylib
