@@ -17,6 +17,20 @@ void pushArg(T val) {
     nativePush64(v);
 }
 
+bool isControlPressed(int index, int control) {
+    nativeInit(0xF3A21BCD95725A4A);
+    pushArg(index);
+    pushArg(control);
+    return (*(int*)nativeCall()) != 0;
+}
+
+bool isControlJustPressed(int index, int control) {
+    nativeInit(0x580417101DDB492F);
+    pushArg(index);
+    pushArg(control);
+    return (*(int*)nativeCall()) != 0;
+}
+
 void notify(const char* text) {
     nativeInit(0x202709F4C58A0424);
     pushArg(text);
@@ -49,28 +63,30 @@ void ScriptMain() {
     loadMoney();
     while (true) {
         scriptWait(0);
-        if (GetAsyncKeyState(0x47) & 1) { // G
-            if (balance >= 1000) {
-                balance -= 1000;
+        if (isControlPressed(0, 44)) { // RB (Cover)
+            if (isControlJustPressed(0, 27)) { // تیری سەرەوە: ناردنی $1,000
+                if (balance >= 1000) {
+                    balance -= 1000;
+                    saveMoney();
+                    char buf[64];
+                    sprintf_s(buf, "~g~Sent $1,000! Balance: $%d", balance);
+                    notify(buf);
+                } else {
+                    notify("~r~Not enough money!");
+                }
+            }
+            if (isControlJustPressed(0, 19)) { // تیری خوارەوە: وەرگرتنی $1,000
+                balance += 1000;
                 saveMoney();
                 char buf[64];
-                sprintf_s(buf, "~g~Sent $1,000! Balance: $%d", balance);
+                sprintf_s(buf, "~g~Received $1,000! Balance: $%d", balance);
                 notify(buf);
-            } else {
-                notify("~r~Not enough money!");
             }
-        }
-        if (GetAsyncKeyState(0x48) & 1) { // H
-            balance += 1000;
-            saveMoney();
-            char buf[64];
-            sprintf_s(buf, "~g~Received $1,000! Balance: $%d", balance);
-            notify(buf);
-        }
-        if (GetAsyncKeyState(0x4D) & 1) { // M
-            char buf[64];
-            sprintf_s(buf, "~b~Balance: ~g~$%d", balance);
-            notify(buf);
+            if (isControlJustPressed(0, 175)) { // تیری ڕاست: بینینی باڵانس
+                char buf[64];
+                sprintf_s(buf, "~b~Balance: ~g~$%d", balance);
+                notify(buf);
+            }
         }
     }
 }
