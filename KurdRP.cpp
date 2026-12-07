@@ -182,6 +182,7 @@ int isPlayerNearby(float maxDist) {
     }
     return 0;
 }
+
 void playSearchAnim() {
     nativeInit(0xD80958FC74E988A6ULL);
     int myPed = *(int*)nativeCall();
@@ -222,8 +223,11 @@ void seizeAllWeapons() {
     pushArg(1);
     nativeCall();
 }
-
 void unlockNearbyDoors(float radius) {
+    nativeInit(0x41B4893843BBDB74ULL);
+    pushArg("v_policehub");
+    nativeCall();
+
     nativeInit(0xD80958FC74E988A6ULL);
     int myPed = *(int*)nativeCall();
     nativeInit(0x3FEF770D40960D5AULL);
@@ -250,7 +254,9 @@ void unlockNearbyDoors(float radius) {
         float dx = myPos.x - objPos.x;
         float dy = myPos.y - objPos.y;
         float dz = myPos.z - objPos.z;
-        if (sqrtf(dx * dx + dy * dy + dz * dz) <= radius) {
+        float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+
+        if (dist <= radius) {
             nativeInit(0x9F47B058362C84B5ULL);
             pushArg(obj);
             u32 model = *(u32*)nativeCall();
@@ -269,11 +275,27 @@ void unlockNearbyDoors(float radius) {
             pushArg(obj);
             pushArg(0);
             nativeCall();
+
+            nativeInit(0x1718DE8E3F2823CAULL);
+            pushArg(obj);
+            pushArg(1);
+            nativeCall();
+
+            if (dist <= 3.2f) {
+                nativeInit(0xE83D4F9BA2A38914ULL);
+                pushArg(obj);
+                float h = *(float*)nativeCall();
+
+                nativeInit(0x8E2530AA8ADA980EULL);
+                pushArg(obj);
+                pushArg(h + 95.0f);
+                nativeCall();
+            }
             unlocked++;
         }
     }
     char buf[64];
-    sprintf(buf, "~g~Unlocked %d doors nearby!", unlocked);
+    sprintf(buf, "~g~Opened %d doors nearby!", unlocked);
     notify(buf);
 }
 
@@ -305,7 +327,7 @@ int askAmount() {
 }
 
 void ScriptMain() {
-    notify("~g~KurdRP Menu Loaded! (K: Money | P: Police & RP)");
+    notify("~g~KurdRP Menu Loaded! (K: Money | P: Police & Doors)");
 
     int menuMode = 0;
     int selectedIndex = 0;
@@ -330,21 +352,29 @@ void ScriptMain() {
         if (GetAsyncKeyState(0x4B) & 0x8000) {
             if (!kDown) {
                 kDown = true;
-                if (menuMode != 1) { menuMode = 1; selectedIndex = 0; }
-                else { selectedIndex = (selectedIndex + 1) % 3; }
+                if (menuMode != 1) {
+                    menuMode = 1;
+                    selectedIndex = 0;
+                } else {
+                    selectedIndex = (selectedIndex + 1) % 3;
+                }
             }
         } else { kDown = false; }
 
         if (GetAsyncKeyState(0x50) & 0x8000) {
             if (!pDown) {
                 pDown = true;
-                if (menuMode != 2) { menuMode = 2; selectedIndex = 0; }
-                else { selectedIndex = (selectedIndex + 1) % 4; }
+                if (menuMode != 2) {
+                    menuMode = 2;
+                    selectedIndex = 0;
+                } else {
+                    selectedIndex = (selectedIndex + 1) % 4;
+                }
             }
         } else { pDown = false; }
 
         if (menuMode == 1) {
-            drawRect(0.20f, 0.28f, 0.28f, 0.22f, 0, 0, 0, 190);
+            drawRect(0.18f, 0.28f, 0.24f, 0.22f, 0, 0, 0, 190);
             drawText("~g~MONEY MENU (K: Next | A: Select | X: Close)", 0.07f, 0.18f, 0.36f);
             for (int i = 0; i < 3; i++) {
                 char line[64];
@@ -389,7 +419,7 @@ void ScriptMain() {
             }
         }
         else if (menuMode == 2) {
-            drawRect(0.21f, 0.30f, 0.30f, 0.26f, 0, 0, 0, 190);
+            drawRect(0.19f, 0.30f, 0.26f, 0.26f, 0, 0, 0, 190);
             drawText("~b~POLICE & RP (P: Next | A: Select | X: Close)", 0.07f, 0.18f, 0.36f);
             for (int i = 0; i < 4; i++) {
                 char line[64];
@@ -433,7 +463,7 @@ void ScriptMain() {
                     seizeAllWeapons();
                     notify("~r~All weapons confiscated!");
                 } else if (choice == 3) {
-                    unlockNearbyDoors(25.0f);
+                    unlockNearbyDoors(15.0f);
                 }
             }
         }
