@@ -13,10 +13,19 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Compile MoneyTransfer.asi
+        shell: cmd
         run: |
-          echo "EXPORTS scriptRegister scriptUnregister scriptWait nativeInit nativePush64 nativeCall" > ScriptHookV.def
+          (
+            echo EXPORTS
+            echo scriptRegister
+            echo scriptUnregister
+            echo scriptWait
+            echo nativeInit
+            echo nativePush64
+            echo nativeCall
+          ) > ScriptHookV.def
           lib /def:ScriptHookV.def /out:ScriptHookV.lib /machine:x64
-          cl /O2 /MT /LD MoneyTransfer.cpp ScriptHookV.lib /Fe:MoneyTransfer.asi
+          cl /O2 /MT /D_CRT_SECURE_NO_WARNINGS /LD MoneyTransfer.cpp ScriptHookV.lib /Fe:MoneyTransfer.asi
 
       - uses: actions/upload-artifact@v4
         with:
