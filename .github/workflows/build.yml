@@ -12,20 +12,15 @@ jobs:
       - name: Install Clang and LLD
         run: sudo apt-get update && sudo apt-get install -y clang lld
 
-      - name: Download iOS SDK
-        run: |
-          git clone --depth 1 https://github.com
-          SDK=$(ls -d sdks/iPhoneOS*.sdk | tail -n 1)
-          echo "SDK_PATH=$SDK" >> $GITHUB_ENV
-
       - name: Compile Dylib
         run: |
           clang -target arm64-apple-ios15.0 \
-            -isysroot "$SDK_PATH" \
             -fuse-ld=lld \
             -shared \
             -fPIC \
+            -nostdlib \
             -Wl,-undefined,dynamic_lookup \
+            -Wl,-platform_version,ios,15.0,15.0 \
             -x c MoneyTransfer.cpp \
             -o MoneyTransfer.dylib
 
