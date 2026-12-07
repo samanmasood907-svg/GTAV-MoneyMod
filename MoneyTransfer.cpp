@@ -7,9 +7,8 @@ int fprintf(FILE* stream, const char* format, ...);
 int fscanf(FILE* stream, const char* format, ...);
 int fclose(FILE* stream);
 int snprintf(char* str, size_t size, const char* format, ...);
-char* getenv(const char* name);
-int mkdir(const char* path, unsigned short mode);
 
+const char* iosDataDir(void);
 void scriptRegister(void* module, void(*LP_SCRIPT_MAIN)(void));
 void scriptUnregister(void* module);
 void scriptWait(unsigned long time);
@@ -71,12 +70,9 @@ void notify(const char* text) {
 int balance = 5000;
 
 void getIniPath(char* outPath, size_t size) {
-    const char* home = getenv("HOME");
-    if (home) {
-        char dir[512];
-        snprintf(dir, sizeof(dir), "%s/Documents/GTAV", home);
-        mkdir(dir, 0777);
-        snprintf(outPath, size, "%s/Documents/GTAV/MyMoney.ini", home);
+    const char* dir = iosDataDir();
+    if (dir && dir[0] != '\0') {
+        snprintf(outPath, size, "%s/MyMoney.ini", dir);
     } else {
         snprintf(outPath, size, "MyMoney.ini");
     }
@@ -86,7 +82,6 @@ void saveMoney(void) {
     char path[512];
     getIniPath(path, sizeof(path));
     FILE* f = fopen(path, "w");
-    if (!f) f = fopen("MyMoney.ini", "w");
     if (f) {
         fprintf(f, "%d", balance);
         fclose(f);
@@ -97,7 +92,6 @@ void loadMoney(void) {
     char path[512];
     getIniPath(path, sizeof(path));
     FILE* f = fopen(path, "r");
-    if (!f) f = fopen("MyMoney.ini", "r");
     if (f) {
         fscanf(f, "%d", &balance);
         fclose(f);
