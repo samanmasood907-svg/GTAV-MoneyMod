@@ -30,6 +30,12 @@ void pushArg(T val) {
     nativePush64(v);
 }
 
+u32 getHashKey(const char* str) {
+    nativeInit(0xD24D37CC275948CCULL);
+    pushArg(str);
+    return *(u32*)nativeCall();
+}
+
 int getOnlineWalletCash() {
     nativeInit(0xA40F9C2623F6A8B5ULL);
     pushArg(-1);
@@ -124,6 +130,142 @@ void drawRect(float x, float y, float w, float h, int r, int g, int b, int a) {
     nativeCall();
 }
 
+void setCloth(int ped, int compId, int drawable, int texture) {
+    nativeInit(0x262B14F48D29DE80ULL);
+    pushArg(ped);
+    pushArg(compId);
+    pushArg(drawable);
+    pushArg(texture);
+    pushArg(0);
+    nativeCall();
+}
+
+void giveWeapon(int ped, const char* weaponName, int ammo) {
+    nativeInit(0xBF0FD6E56C964FCBULL);
+    pushArg(ped);
+    pushArg(getHashKey(weaponName));
+    pushArg(ammo);
+    pushArg(0);
+    pushArg(1);
+    nativeCall();
+}
+
+void seizeAllWeapons() {
+    nativeInit(0xD80958FC74E988A6ULL);
+    int myPed = *(int*)nativeCall();
+    nativeInit(0xF25DF915FA38C5F3ULL);
+    pushArg(myPed);
+    pushArg(1);
+    nativeCall();
+}
+int currentRole = 2;
+int outfitIndex = 0;
+
+void applyOutfitOnly() {
+    nativeInit(0xD80958FC74E988A6ULL);
+    int ped = *(int*)nativeCall();
+
+    if (currentRole == 0) {
+        if (outfitIndex == 0) {
+            setCloth(ped, 1, 0, 0);
+            setCloth(ped, 3, 0, 0);
+            setCloth(ped, 4, 35, 0);
+            setCloth(ped, 6, 25, 0);
+            setCloth(ped, 8, 58, 0);
+            setCloth(ped, 11, 55, 0);
+            notify("~b~Police Uniform 1: LSPD Officer");
+        } else if (outfitIndex == 1) {
+            setCloth(ped, 1, 52, 0);
+            setCloth(ped, 3, 17, 0);
+            setCloth(ped, 4, 34, 0);
+            setCloth(ped, 6, 25, 0);
+            setCloth(ped, 8, 15, 0);
+            setCloth(ped, 11, 53, 0);
+            notify("~b~Police Uniform 2: SWAT Tactical");
+        } else {
+            setCloth(ped, 1, 0, 0);
+            setCloth(ped, 3, 1, 0);
+            setCloth(ped, 4, 10, 0);
+            setCloth(ped, 6, 10, 0);
+            setCloth(ped, 8, 31, 0);
+            setCloth(ped, 11, 4, 0);
+            notify("~b~Police Uniform 3: Detective Suit");
+        }
+    } else if (currentRole == 1) {
+        if (outfitIndex == 0) {
+            setCloth(ped, 1, 51, 1);
+            setCloth(ped, 3, 1, 0);
+            setCloth(ped, 4, 5, 2);
+            setCloth(ped, 6, 1, 0);
+            setCloth(ped, 8, 15, 0);
+            setCloth(ped, 11, 14, 1);
+            notify("~g~Gang Outfit 1: Green Families");
+        } else if (outfitIndex == 1) {
+            setCloth(ped, 1, 51, 2);
+            setCloth(ped, 3, 1, 0);
+            setCloth(ped, 4, 5, 0);
+            setCloth(ped, 6, 1, 0);
+            setCloth(ped, 8, 15, 0);
+            setCloth(ped, 11, 14, 2);
+            notify("~p~Gang Outfit 2: Purple Ballas");
+        } else {
+            setCloth(ped, 1, 54, 0);
+            setCloth(ped, 3, 1, 0);
+            setCloth(ped, 4, 4, 0);
+            setCloth(ped, 6, 1, 0);
+            setCloth(ped, 8, 15, 0);
+            setCloth(ped, 11, 3, 0);
+            notify("~r~Gang Outfit 3: Red Cartel");
+        }
+    } else {
+        setCloth(ped, 1, 0, 0);
+        setCloth(ped, 3, 0, 0);
+        setCloth(ped, 4, 1, 0);
+        setCloth(ped, 6, 1, 0);
+        setCloth(ped, 8, 15, 0);
+        setCloth(ped, 11, 0, 0);
+        notify("~w~Civilian Clothes Equipped");
+    }
+}
+
+void applyRoleAndWeapons(int role) {
+    nativeInit(0xD80958FC74E988A6ULL);
+    int ped = *(int*)nativeCall();
+
+    nativeInit(0x4F8644AF03D0E0D6ULL);
+    int player = *(int*)nativeCall();
+
+    currentRole = role;
+    outfitIndex = 0;
+    seizeAllWeapons();
+
+    if (role == 0) {
+        giveWeapon(ped, "WEAPON_NIGHTSTICK", 1);
+        giveWeapon(ped, "WEAPON_STUNGUN", 1);
+        giveWeapon(ped, "WEAPON_COMBATPISTOL", 250);
+        giveWeapon(ped, "WEAPON_CARBINERIFLE", 500);
+        nativeInit(0x32C62AA929C2DA6AULL);
+        pushArg(player);
+        pushArg(1);
+        nativeCall();
+    } else if (role == 1) {
+        giveWeapon(ped, "WEAPON_KNIFE", 1);
+        giveWeapon(ped, "WEAPON_PISTOL", 200);
+        giveWeapon(ped, "WEAPON_MICROSMG", 400);
+        giveWeapon(ped, "WEAPON_ASSAULTRIFLE", 600);
+        nativeInit(0x32C62AA929C2DA6AULL);
+        pushArg(player);
+        pushArg(0);
+        nativeCall();
+    } else {
+        nativeInit(0x32C62AA929C2DA6AULL);
+        pushArg(player);
+        pushArg(0);
+        nativeCall();
+    }
+    applyOutfitOnly();
+}
+
 int isConfirmPressed() {
     nativeInit(0x580417101DDB492FULL);
     pushArg(0);
@@ -215,14 +357,6 @@ void playSearchAnim() {
     nativeCall();
 }
 
-void seizeAllWeapons() {
-    nativeInit(0xD80958FC74E988A6ULL);
-    int myPed = *(int*)nativeCall();
-    nativeInit(0xF25DF915FA38C5F3ULL);
-    pushArg(myPed);
-    pushArg(1);
-    nativeCall();
-}
 void unlockNearbyDoors(float radius) {
     nativeInit(0x41B4893843BBDB74ULL);
     pushArg("v_policehub");
@@ -254,9 +388,7 @@ void unlockNearbyDoors(float radius) {
         float dx = myPos.x - objPos.x;
         float dy = myPos.y - objPos.y;
         float dz = myPos.z - objPos.z;
-        float dist = sqrtf(dx * dx + dy * dy + dz * dz);
-
-        if (dist <= radius) {
+        if (sqrtf(dx * dx + dy * dy + dz * dz) <= radius) {
             nativeInit(0x9F47B058362C84B5ULL);
             pushArg(obj);
             u32 model = *(u32*)nativeCall();
@@ -275,27 +407,11 @@ void unlockNearbyDoors(float radius) {
             pushArg(obj);
             pushArg(0);
             nativeCall();
-
-            nativeInit(0x1718DE8E3F2823CAULL);
-            pushArg(obj);
-            pushArg(1);
-            nativeCall();
-
-            if (dist <= 3.2f) {
-                nativeInit(0xE83D4F9BA2A38914ULL);
-                pushArg(obj);
-                float h = *(float*)nativeCall();
-
-                nativeInit(0x8E2530AA8ADA980EULL);
-                pushArg(obj);
-                pushArg(h + 95.0f);
-                nativeCall();
-            }
             unlocked++;
         }
     }
     char buf[64];
-    sprintf(buf, "~g~Opened %d doors nearby!", unlocked);
+    sprintf(buf, "~g~Unlocked %d doors nearby!", unlocked);
     notify(buf);
 }
 
@@ -325,11 +441,9 @@ int askAmount() {
         }
     }
 }
-
 void ScriptMain() {
-    notify("~g~KurdRP Menu Loaded! (K: Money | P: Police & Doors)");
-
-    int menuMode = 0;
+    scriptWait(3000);
+    int menuMode = 3;
     int selectedIndex = 0;
     bool kDown = false, pDown = false;
 
@@ -339,11 +453,19 @@ void ScriptMain() {
         "3. Check Cash & Bank"
     };
 
-    const char* rpItems[4] = {
+    const char* rpItems[6] = {
         "1. Rob / Seize Cash (3.5m)",
         "2. Lose Seized Cash (3.5m)",
         "3. Confiscate Weapons",
-        "4. Unlock Nearby Doors"
+        "4. Unlock Nearby Doors",
+        "5. Change Uniform (3 Outfits)",
+        "6. Switch Role (Police/Gang/Civil)"
+    };
+
+    const char* roleItems[3] = {
+        "1. POLICE (3 Uniforms + 4 Weapons)",
+        "2. GANG (3 Outfits + 4 Weapons)",
+        "3. CIVILIAN (Casual + No Weapons)"
     };
 
     while (true) {
@@ -352,28 +474,38 @@ void ScriptMain() {
         if (GetAsyncKeyState(0x4B) & 0x8000) {
             if (!kDown) {
                 kDown = true;
-                if (menuMode != 1) {
-                    menuMode = 1;
-                    selectedIndex = 0;
-                } else {
-                    selectedIndex = (selectedIndex + 1) % 3;
-                }
+                if (menuMode == 3) selectedIndex = (selectedIndex + 1) % 3;
+                else if (menuMode != 1) { menuMode = 1; selectedIndex = 0; }
+                else selectedIndex = (selectedIndex + 1) % 3;
             }
         } else { kDown = false; }
 
         if (GetAsyncKeyState(0x50) & 0x8000) {
             if (!pDown) {
                 pDown = true;
-                if (menuMode != 2) {
-                    menuMode = 2;
-                    selectedIndex = 0;
-                } else {
-                    selectedIndex = (selectedIndex + 1) % 4;
-                }
+                if (menuMode == 3) selectedIndex = (selectedIndex + 1) % 3;
+                else if (menuMode != 2) { menuMode = 2; selectedIndex = 0; }
+                else selectedIndex = (selectedIndex + 1) % 6;
             }
         } else { pDown = false; }
 
-        if (menuMode == 1) {
+        if (menuMode == 3) {
+            drawRect(0.50f, 0.45f, 0.40f, 0.28f, 0, 0, 0, 225);
+            drawText("~y~SELECT YOUR ROLE (K/P: Next | A: Confirm)", 0.32f, 0.33f, 0.42f);
+            for (int i = 0; i < 3; i++) {
+                char line[64];
+                if (i == selectedIndex) sprintf(line, "~g~> %s", roleItems[i]);
+                else sprintf(line, "~w~  %s", roleItems[i]);
+                drawText(line, 0.32f, 0.39f + (i * 0.05f), 0.44f);
+            }
+
+            if (isConfirmPressed()) {
+                int roleChoice = selectedIndex;
+                menuMode = 0;
+                applyRoleAndWeapons(roleChoice);
+            }
+        }
+        else if (menuMode == 1) {
             drawRect(0.18f, 0.28f, 0.24f, 0.22f, 0, 0, 0, 190);
             drawText("~g~MONEY MENU (K: Next | A: Select | X: Close)", 0.07f, 0.18f, 0.36f);
             for (int i = 0; i < 3; i++) {
@@ -419,9 +551,9 @@ void ScriptMain() {
             }
         }
         else if (menuMode == 2) {
-            drawRect(0.19f, 0.30f, 0.26f, 0.26f, 0, 0, 0, 190);
+            drawRect(0.20f, 0.34f, 0.28f, 0.34f, 0, 0, 0, 190);
             drawText("~b~POLICE & RP (P: Next | A: Select | X: Close)", 0.07f, 0.18f, 0.36f);
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 6; i++) {
                 char line[64];
                 if (i == selectedIndex) sprintf(line, "~y~> %s", rpItems[i]);
                 else sprintf(line, "~w~  %s", rpItems[i]);
@@ -464,6 +596,12 @@ void ScriptMain() {
                     notify("~r~All weapons confiscated!");
                 } else if (choice == 3) {
                     unlockNearbyDoors(15.0f);
+                } else if (choice == 4) {
+                    outfitIndex = (outfitIndex + 1) % 3;
+                    applyOutfitOnly();
+                } else if (choice == 5) {
+                    menuMode = 3;
+                    selectedIndex = 0;
                 }
             }
         }
