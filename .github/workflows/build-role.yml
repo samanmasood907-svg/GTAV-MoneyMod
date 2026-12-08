@@ -19,7 +19,7 @@ jobs:
           echo EXPORTS
           echo   ScriptMain
           ) > exports.def
-          cl /LD /EHsc /O2 KurdRoleSelector.cpp /I. /link /DEF:exports.def /OUT:KurdRoleSelector.asi user32.lib
+          cl /LD /EHsc /O2 KurdRoleSelector.cpp /I. ScriptHookV.lib user32.lib /link /DEF:exports.def /OUT:KurdRoleSelector.asi
 
       - name: Upload ASI Artifact
         uses: actions/upload-artifact@v4
