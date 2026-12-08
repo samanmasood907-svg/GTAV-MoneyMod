@@ -1,4 +1,4 @@
-name: Build KurdishRP ASI
+name: Build KurdFullRP ASI
 
 on: [push]
 
@@ -12,7 +12,7 @@ jobs:
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Compile KurdishRP.asi
+      - name: Compile KurdFullRP.asi
         shell: cmd
         run: |
           (
@@ -25,9 +25,9 @@ jobs:
             echo nativeCall
           ) > ScriptHookV.def
           lib /def:ScriptHookV.def /out:ScriptHookV.lib /machine:x64
-          cl /O2 /MT /std:c++17 /D_CRT_SECURE_NO_WARNINGS /LD KurdishRP.cpp ScriptHookV.lib user32.lib /Fe:KurdishRP.asi
+          cl /O2 /MT /std:c++17 /D_CRT_SECURE_NO_WARNINGS /LD KurdFullRP.cpp ScriptHookV.lib user32.lib /Fe:KurdFullRP.asi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: KurdishRP-ASI
-          path: KurdishRP.asi
+          name: KurdFullRP-ASI
+          path: KurdFullRP.asi
