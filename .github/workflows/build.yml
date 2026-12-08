@@ -1,4 +1,4 @@
-name: Build RoleSelector ASI
+name: Build KurdCarSystem ASI
 
 on: [push]
 
@@ -12,7 +12,7 @@ jobs:
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Compile RoleSelector.asi
+      - name: Compile KurdCarSystem.asi
         shell: cmd
         run: |
           (
@@ -25,9 +25,9 @@ jobs:
             echo nativeCall
           ) > ScriptHookV.def
           lib /def:ScriptHookV.def /out:ScriptHookV.lib /machine:x64
-          cl /O2 /MT /D_CRT_SECURE_NO_WARNINGS /LD RoleSelector.cpp ScriptHookV.lib user32.lib /Fe:RoleSelector.asi
+          cl /O2 /MT /D_CRT_SECURE_NO_WARNINGS KurdCarSystem.cpp /I. /link ScriptHookV.lib /DLL /OUT:KurdCarSystem.asi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: RoleSelector-ASI
-          path: RoleSelector.asi
+          name: KurdCarSystem-ASI
+          path: KurdCarSystem.asi
