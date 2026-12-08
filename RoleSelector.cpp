@@ -92,7 +92,7 @@ void drawColorMarker(float x, float y, float z, int r, int g, int b) {
     pushArg(x); pushArg(y); pushArg(z - 1.0f);
     pushArg(0.0f); pushArg(0.0f); pushArg(0.0f);
     pushArg(0.0f); pushArg(0.0f); pushArg(0.0f);
-    pushArg(2.5f); pushArg(2.5f); pushArg(1.0f);
+    pushArg(2.4f); pushArg(2.4f); pushArg(1.0f);
     pushArg(r); pushArg(g); pushArg(b); pushArg(160);
     pushArg(0); pushArg(0); pushArg(2); pushArg(0);
     pushArg((u64)0); pushArg((u64)0); pushArg(0);
@@ -181,7 +181,7 @@ int lastSpawnedVeh = 0;
 void spawnRoleVehicle(const char* vehName, bool isPolice) {
     u32 model = getHashKey(vehName);
     if (!loadModelSafe(model)) {
-        notify("~r~Failed to load vehicle model!");
+        notify("~r~Vehicle model not found in game!");
         return;
     }
 
@@ -249,6 +249,24 @@ void spawnRoleVehicle(const char* vehName, bool isPolice) {
     }
 }
 
+void teleportPed(float x, float y, float z, float heading) {
+    nativeInit(0xD80958FC74E988A6ULL);
+    int ped = *(int*)nativeCall();
+
+    nativeInit(0x07503F7948F491A7ULL);
+    pushArg(x); pushArg(y); pushArg(z);
+    nativeCall();
+
+    nativeInit(0x06843DA7060A026BULL);
+    pushArg(ped);
+    pushArg(x); pushArg(y); pushArg(z);
+    pushArg(0); pushArg(0); pushArg(0); pushArg(1);
+    nativeCall();
+
+    nativeInit(0x8E2530AA8ADA980EULL);
+    pushArg(ped); pushArg(heading);
+    nativeCall();
+}
 void giveWeaponHash(u32 weaponHash, int ammo) {
     nativeInit(0xD80958FC74E988A6ULL);
     int ped = *(int*)nativeCall();
@@ -267,6 +285,7 @@ void removeAllWeapons() {
     pushArg(ped); pushArg(1);
     nativeCall();
 }
+
 int activeRole = 2;
 int activeOutfit = 0;
 u64 weaponBanEndTime = 0;
@@ -345,39 +364,93 @@ void applySelection(int role, int outfit) {
     }
 }
 
-void setGangDoorsLocked(bool locked) {
-    u32 frontDoorModel = getHashKey("v_ilev_fa_frontdoor");
-    u32 backDoorModel  = getHashKey("v_ilev_fa_backdoor");
+bool isSitting = false;
 
-    nativeInit(0x6F8838D03D1DC226ULL);
-    pushArg((u32)0x11223344);
-    pushArg(frontDoorModel);
-    pushArg(-14.86892f); pushArg(-1441.182f); pushArg(31.19323f);
-    pushArg(0); pushArg(0); pushArg(0);
-    nativeCall();
+void handleChairSitting() {
+    nativeInit(0xD80958FC74E988A6ULL);
+    int ped = *(int*)nativeCall();
 
-    nativeInit(0x6F8838D03D1DC226ULL);
-    pushArg((u32)0x11223345);
-    pushArg(backDoorModel);
-    pushArg(-14.0725f); pushArg(-1427.648f); pushArg(31.19323f);
-    pushArg(0); pushArg(0); pushArg(0);
-    nativeCall();
+    if (isSitting) {
+        nativeInit(0x580417101DDB492FULL);
+        pushArg(0); pushArg(22);
+        int jump1 = *(int*)nativeCall();
 
-    int state = locked ? 1 : 0;
+        nativeInit(0xF3A21BCD95725A4AULL);
+        pushArg(0); pushArg(22);
+        int jump2 = *(int*)nativeCall();
 
-    nativeInit(0x6BAB9442830C7F53ULL);
-    pushArg((u32)0x11223344);
-    pushArg(state);
-    pushArg(0); pushArg(1);
-    nativeCall();
+        if (jump1 != 0 || jump2 != 0) {
+            nativeInit(0xE1EF3C1216AFF2CDULL);
+            pushArg(ped);
+            nativeCall();
+            isSitting = false;
+            notify("~w~Stood up from chair.");
+            scriptWait(300);
+        }
+        return;
+    }
 
-    nativeInit(0x6BAB9442830C7F53ULL);
-    pushArg((u32)0x11223345);
-    pushArg(state);
-    pushArg(0); pushArg(1);
-    nativeCall();
+    nativeInit(0x580417101DDB492FULL);
+    pushArg(0); pushArg(44);
+    int cover1 = *(int*)nativeCall();
+
+    nativeInit(0xF3A21BCD95725A4AULL);
+    pushArg(0); pushArg(44);
+    int cover2 = *(int*)nativeCall();
+
+    if (cover1 != 0 || cover2 != 0) {
+        nativeInit(0x3FEF770D40960D5AULL);
+        pushArg(ped); pushArg(1);
+        Vector3 pos = *(Vector3*)nativeCall();
+
+        const char* chairModels[14] = {
+            "prop_chair_01a", "prop_chair_01b", "prop_chair_02", "prop_chair_03",
+            "prop_chair_04a", "prop_chair_05", "prop_chair_06", "prop_chair_08",
+            "prop_off_chair_01", "prop_off_chair_03", "prop_off_chair_04",
+            "prop_off_chair_05", "v_club_officechair", "prop_bench_01a"
+        };
+
+        int foundChair = 0;
+        for (int i = 0; i < 14; i++) {
+            u32 hash = getHashKey(chairModels[i]);
+            nativeInit(0xE143FA2249364369ULL);
+            pushArg(pos.x); pushArg(pos.y); pushArg(pos.z);
+            pushArg(2.0f);
+            pushArg(hash);
+            pushArg(0); pushArg(0); pushArg(1);
+            int obj = *(int*)nativeCall();
+
+            if (obj != 0) {
+                foundChair = obj;
+                break;
+            }
+        }
+
+        if (foundChair != 0) {
+            nativeInit(0x3FEF770D40960D5AULL);
+            pushArg(foundChair); pushArg(1);
+            Vector3 cPos = *(Vector3*)nativeCall();
+
+            nativeInit(0xE83D4F9BA2A38914ULL);
+            pushArg(foundChair);
+            float cHeading = *(float*)nativeCall();
+
+            nativeInit(0xFA4E9B2608D4983DULL);
+            pushArg(ped);
+            pushArg("PROP_HUMAN_SEAT_CHAIR_MP_PLAYER");
+            pushArg(cPos.x); pushArg(cPos.y); pushArg(cPos.z + 0.5f);
+            pushArg(cHeading + 180.0f);
+            pushArg(-1);
+            pushArg(0);
+            pushArg(1);
+            nativeCall();
+
+            isSitting = true;
+            notify("~g~Sitting on chair (Press Jump to stand up)");
+            scriptWait(400);
+        }
+    }
 }
-
 bool wasBanned = false;
 
 void enforceWeaponCooldown() {
@@ -416,6 +489,7 @@ void enforceWeaponCooldown() {
         notify("~g~5 Minutes Passed: Weapons Unlocked!");
     }
 }
+
 void handleRoleRespawn() {
     nativeInit(0xD80958FC74E988A6ULL);
     int ped = *(int*)nativeCall();
@@ -432,6 +506,7 @@ void handleRoleRespawn() {
     int isPlayerDead = *(int*)nativeCall();
 
     if (isDead != 0 || isPlayerDead != 0) {
+        isSitting = false;
         weaponBanEndTime = GetTickCount64() + 300000ULL;
 
         if (activeRole == 0 || activeRole == 1) {
@@ -445,7 +520,7 @@ void handleRoleRespawn() {
             if (activeRole == 0) {
                 rx = 425.5f; ry = -979.5f; rz = 30.7f; rHeading = 90.0f;
             } else {
-                rx = -18.5f; ry = -1448.0f; rz = 30.6f; rHeading = 320.0f;
+                rx = 895.0f; ry = -2120.0f; rz = 30.5f; rHeading = 180.0f;
             }
 
             nativeInit(0x07503F7948F491A7ULL);
@@ -467,7 +542,7 @@ void handleRoleRespawn() {
             nativeCall();
 
             if (activeRole == 0) notify("~b~Respawned at Police Station! ~r~(No weapons for 5 mins)");
-            else notify("~r~Respawned at Gang Hideout! ~r~(No weapons for 5 mins)");
+            else notify("~r~Respawned at Gang Base! ~r~(No weapons for 5 mins)");
         } else {
             while (true) {
                 scriptWait(200);
@@ -540,12 +615,11 @@ void enforcePoliceStationZone() {
         pushArg(0); pushArg(25); pushArg(1); nativeCall();
     }
 }
-
 void ScriptMain() {
     scriptWait(3000);
 
     createCustomBlip(441.0f, -982.0f, 30.6f, 60, 3, "Police Station");
-    createCustomBlip(-14.3f, -1441.2f, 31.1f, 84, 1, "Gang Hideout");
+    createCustomBlip(895.0f, -2120.0f, 30.5f, 84, 1, "Gang Base");
 
     int isOpen = 1;
     int selectedIndex = 0;
@@ -571,12 +645,12 @@ void ScriptMain() {
         "SWAT Riot Truck"
     };
 
-    const char* gangCars[4] = { "buccaneer2", "tornado5", "baller2", "kuruma" };
+    const char* gangCars[4] = { "sultan", "baller", "buffalo2", "peyote" };
     const char* gangCarNames[4] = {
-        "Gang Lowrider",
-        "Gang Classic",
-        "Cartel SUV",
-        "Armored Kuruma"
+        "Gang Sultan",
+        "Cartel Baller SUV",
+        "Gang Buffalo S",
+        "Gang Classic Peyote"
     };
 
     while (true) {
@@ -585,12 +659,12 @@ void ScriptMain() {
         handleRoleRespawn();
         enforceWeaponCooldown();
         enforcePoliceStationZone();
-
-        if (activeRole == 1) setGangDoorsLocked(false);
-        else setGangDoorsLocked(true);
+        handleChairSitting();
 
         drawColorMarker(454.6f, -1017.4f, 28.4f, 0, 120, 255);
-        drawColorMarker(-21.5f, -1445.0f, 30.6f, 0, 220, 80);
+        drawColorMarker(899.5f, -2120.0f, 30.5f, 0, 220, 80);
+        drawColorMarker(891.5f, -2123.5f, 30.5f, 255, 50, 50);
+        drawColorMarker(891.5f, -2117.0f, 30.5f, 255, 180, 0);
 
         nativeInit(0xD80958FC74E988A6ULL);
         int ped = *(int*)nativeCall();
@@ -598,8 +672,10 @@ void ScriptMain() {
         pushArg(ped); pushArg(1);
         Vector3 pos = *(Vector3*)nativeCall();
 
-        int inCopGarage  = (getDist(pos, 454.6f, -1017.4f, 28.4f) <= 2.5f) ? 1 : 0;
-        int inGangGarage = (getDist(pos, -21.5f, -1445.0f, 30.6f) <= 2.5f) ? 1 : 0;
+        int inCopGarage   = (getDist(pos, 454.6f, -1017.4f, 28.4f) <= 2.5f) ? 1 : 0;
+        int inGangGarage  = (getDist(pos, 899.5f, -2120.0f, 30.5f) <= 2.5f) ? 1 : 0;
+        int inGangEnter   = (getDist(pos, 891.5f, -2123.5f, 30.5f) <= 2.0f) ? 1 : 0;
+        int inGangExit    = (getDist(pos, 891.5f, -2117.0f, 30.5f) <= 2.0f) ? 1 : 0;
 
         if (isOpen == 0 && activeRole == 0 && inCopGarage == 1) {
             drawRect(0.50f, 0.84f, 0.46f, 0.08f, 0, 0, 0, 200);
@@ -621,6 +697,28 @@ void ScriptMain() {
 
             if (isConfirmPressed()) {
                 spawnRoleVehicle(gangCars[gangVehIndex], false);
+                scriptWait(600);
+            }
+        }
+
+        if (isOpen == 0 && activeRole == 1 && inGangEnter == 1) {
+            drawRect(0.50f, 0.84f, 0.46f, 0.08f, 0, 0, 0, 200);
+            drawText("~r~Gang Base:~w~ Press ~g~Sprint (A)~w~ to Enter Rooms", 0.30f, 0.82f, 0.38f);
+
+            if (isConfirmPressed()) {
+                teleportPed(891.5f, -2115.0f, 30.5f, 0.0f);
+                notify("~r~Entered Gang Base Rooms!");
+                scriptWait(600);
+            }
+        }
+
+        if (isOpen == 0 && activeRole == 1 && inGangExit == 1) {
+            drawRect(0.50f, 0.84f, 0.46f, 0.08f, 0, 0, 0, 200);
+            drawText("~y~Gang Base:~w~ Press ~g~Sprint (A)~w~ to Go Outside", 0.30f, 0.82f, 0.38f);
+
+            if (isConfirmPressed()) {
+                teleportPed(891.5f, -2125.5f, 30.5f, 180.0f);
+                notify("~y~Exited Gang Base!");
                 scriptWait(600);
             }
         }
