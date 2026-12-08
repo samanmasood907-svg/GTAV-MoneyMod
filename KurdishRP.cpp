@@ -62,6 +62,18 @@ T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3, P4 p4, P5 p5) {
     nativePush64(*(UINT64*)&p5);
     return *reinterpret_cast<T*>(nativeCall());
 }
+template <typename T, typename P1, typename P2, typename P3, typename P4, typename P5, typename P6>
+T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3, P4 p4, P5 p5, P6 p6) {
+    nativeInit(hash);
+    nativePush64(*(UINT64*)&p1);
+    nativePush64(*(UINT64*)&p2);
+    nativePush64(*(UINT64*)&p3);
+    nativePush64(*(UINT64*)&p4);
+    nativePush64(*(UINT64*)&p5);
+    nativePush64(*(UINT64*)&p6);
+    return *reinterpret_cast<T*>(nativeCall());
+}
+
 struct Vector3 { float x, y, z; };
 
 float GetDist(Vector3 a, Vector3 b) {
