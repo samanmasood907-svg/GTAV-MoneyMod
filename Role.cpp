@@ -87,14 +87,23 @@ void drawRect(float x, float y, float w, float h, int r, int g, int b, int a) {
     nativeCall();
 }
 
-void drawColorMarker(float x, float y, float z, int r, int g, int b, float size = 2.4f) {
+float fixZ(float x, float y, float z) {
+    float groundZ = z;
+    nativeInit(0xC906A7DAB05C8D2BULL);
+    pushArg(x); pushArg(y); pushArg(z + 5.0f);
+    pushArg(&groundZ); pushArg(0); pushArg(0);
+    if ((*(int*)nativeCall()) != 0) return groundZ + 0.12f;
+    return z;
+}
+
+void drawColorMarker(float x, float y, float z, int r, int g, int b, float size = 2.6f) {
     nativeInit(0x28477EC23D892089ULL);
     pushArg(1);
     pushArg(x); pushArg(y); pushArg(z - 1.0f);
     pushArg(0.0f); pushArg(0.0f); pushArg(0.0f);
     pushArg(0.0f); pushArg(0.0f); pushArg(0.0f);
     pushArg(size); pushArg(size); pushArg(1.0f);
-    pushArg(r); pushArg(g); pushArg(b); pushArg(160);
+    pushArg(r); pushArg(g); pushArg(b); pushArg(175);
     pushArg(0); pushArg(0); pushArg(2); pushArg(0);
     pushArg((u64)0); pushArg((u64)0); pushArg(0);
     nativeCall();
@@ -827,15 +836,15 @@ const char* customColorNames[8] = {
 int currentColorPick = 0;
 
 void handleServiceStation(int isOpen, u64& actionCooldown, int confirmPressed, bool rJustPressed) {
-    float gasX = 265.0f, gasY = -1261.0f, gasZ = 29.1f;
-    float washX = 258.0f, washY = -1261.0f, washZ = 29.1f;
-    float repX = 251.0f, repY = -1261.0f, repZ = 29.1f;
-    float cusX = 244.0f, cusY = -1261.0f, cusZ = 29.1f;
+    float gasX = 265.0f, gasY = -1261.0f, gasZ = fixZ(265.0f, -1261.0f, 29.2f);
+    float washX = 257.0f, washY = -1261.0f, washZ = fixZ(257.0f, -1261.0f, 29.2f);
+    float repX = 249.0f, repY = -1261.0f, repZ = fixZ(249.0f, -1261.0f, 29.2f);
+    float cusX = 241.0f, cusY = -1261.0f, cusZ = fixZ(241.0f, -1261.0f, 29.2f);
 
-    drawColorMarker(gasX, gasY, gasZ, 255, 165, 0, 3.0f);
-    drawColorMarker(washX, washY, washZ, 0, 200, 255, 3.0f);
-    drawColorMarker(repX, repY, repZ, 0, 255, 100, 3.0f);
-    drawColorMarker(cusX, cusY, cusZ, 200, 0, 255, 3.0f);
+    drawColorMarker(gasX, gasY, gasZ, 255, 165, 0, 3.2f);
+    drawColorMarker(washX, washY, washZ, 0, 200, 255, 3.2f);
+    drawColorMarker(repX, repY, repZ, 0, 255, 100, 3.2f);
+    drawColorMarker(cusX, cusY, cusZ, 200, 0, 255, 3.2f);
 
     if (isOpen != 0) return;
 
@@ -855,9 +864,9 @@ void handleServiceStation(int isOpen, u64& actionCooldown, int confirmPressed, b
     Vector3 vPos = *(Vector3*)nativeCall();
     u64 now = GetTickCount64();
 
-    if (getDist(vPos, gasX, gasY, gasZ) <= 3.5f) {
-        drawRect(0.50f, 0.84f, 0.44f, 0.08f, 0, 0, 0, 210);
-        drawText("~o~Gas Station:~w~ Press ~g~Confirm~w~ to Refuel ($100)", 0.30f, 0.825f, 0.38f);
+    if (getDist(vPos, gasX, gasY, gasZ) <= 3.6f) {
+        drawRect(0.50f, 0.84f, 0.46f, 0.08f, 0, 0, 0, 210);
+        drawText("~o~Gas Station:~w~ Press ~g~Confirm~w~ to Refuel ($100)", 0.29f, 0.825f, 0.38f);
         if (confirmPressed && now > actionCooldown) {
             actionCooldown = now + 700;
             if (playerMoney >= 100) {
@@ -873,9 +882,9 @@ void handleServiceStation(int isOpen, u64& actionCooldown, int confirmPressed, b
         }
     }
 
-    if (getDist(vPos, washX, washY, washZ) <= 3.5f) {
-        drawRect(0.50f, 0.84f, 0.44f, 0.08f, 0, 0, 0, 210);
-        drawText("~b~Car Wash:~w~ Press ~g~Confirm~w~ to Wash Vehicle ($50)", 0.30f, 0.825f, 0.38f);
+    if (getDist(vPos, washX, washY, washZ) <= 3.6f) {
+        drawRect(0.50f, 0.84f, 0.46f, 0.08f, 0, 0, 0, 210);
+        drawText("~b~Car Wash:~w~ Press ~g~Confirm~w~ to Wash Vehicle ($50)", 0.29f, 0.825f, 0.38f);
         if (confirmPressed && now > actionCooldown) {
             actionCooldown = now + 700;
             if (playerMoney >= 50) {
@@ -888,9 +897,9 @@ void handleServiceStation(int isOpen, u64& actionCooldown, int confirmPressed, b
         }
     }
 
-    if (getDist(vPos, repX, repY, repZ) <= 3.5f) {
-        drawRect(0.50f, 0.84f, 0.44f, 0.08f, 0, 0, 0, 210);
-        drawText("~g~Mechanic Repair:~w~ Press ~g~Confirm~w~ to Fix Vehicle ($250)", 0.29f, 0.825f, 0.38f);
+    if (getDist(vPos, repX, repY, repZ) <= 3.6f) {
+        drawRect(0.50f, 0.84f, 0.46f, 0.08f, 0, 0, 0, 210);
+        drawText("~g~Mechanic Repair:~w~ Press ~g~Confirm~w~ to Fix Vehicle ($250)", 0.28f, 0.825f, 0.38f);
         if (confirmPressed && now > actionCooldown) {
             actionCooldown = now + 700;
             if (playerMoney >= 250) {
@@ -906,13 +915,13 @@ void handleServiceStation(int isOpen, u64& actionCooldown, int confirmPressed, b
         }
     }
 
-    if (getDist(vPos, cusX, cusY, cusZ) <= 3.5f) {
+    if (getDist(vPos, cusX, cusY, cusZ) <= 3.6f) {
         if (rJustPressed) {
             currentColorPick = (currentColorPick + 1) % 8;
         }
-        drawRect(0.50f, 0.84f, 0.52f, 0.08f, 0, 0, 0, 210);
+        drawRect(0.50f, 0.84f, 0.54f, 0.08f, 0, 0, 0, 210);
         char cHelp[128];
-        std::snprintf(cHelp, sizeof(cHelp), "~p~Custom Shop:~w~ Color [%s] (~y~R~w~: Next) | ~g~Confirm~w~: Apply & Turbo ($500)", customColorNames[currentColorPick]);
+        std::snprintf(cHelp, sizeof(cHelp), "~p~Custom Shop:~w~ Color [%s] (~y~R~w~: Next) | ~g~Confirm~w~: Apply ($500)", customColorNames[currentColorPick]);
         drawText(cHelp, 0.25f, 0.825f, 0.36f);
 
         if (confirmPressed && now > actionCooldown) {
@@ -934,7 +943,7 @@ void handleServiceStation(int isOpen, u64& actionCooldown, int confirmPressed, b
                 pushArg(veh); pushArg(18); pushArg(1);
                 nativeCall();
 
-                notify("~p~Custom Paint & Max Engine Upgrade Applied! (-$500)");
+                notify("~p~Custom Paint & Turbo Applied! (-$500)");
             } else notify("~r~Not enough money!");
         }
     }
@@ -995,11 +1004,11 @@ void applyGangOutfitItem(int idx) {
 }
 
 void handleClothingShops(int isOpen, u64& actionCooldown, int confirmPressed, bool rJustPressed) {
-    float copShopX = 450.0f, copShopY = -992.0f, copShopZ = 30.6f;
-    float gangShopX = 115.0f, gangShopY = -1961.0f, gangShopZ = 21.3f;
+    float copShopX = 428.0f, copShopY = -982.0f, copShopZ = fixZ(428.0f, -982.0f, 30.7f);
+    float gangShopX = 105.0f, gangShopY = -1942.0f, gangShopZ = fixZ(105.0f, -1942.0f, 20.8f);
 
-    drawColorMarker(copShopX, copShopY, copShopZ, 0, 150, 255, 2.0f);
-    drawColorMarker(gangShopX, gangShopY, gangShopZ, 50, 255, 50, 2.0f);
+    drawColorMarker(copShopX, copShopY, copShopZ, 0, 150, 255, 2.4f);
+    drawColorMarker(gangShopX, gangShopY, gangShopZ, 50, 255, 50, 2.4f);
 
     if (isOpen != 0) return;
 
@@ -1026,7 +1035,7 @@ void handleClothingShops(int isOpen, u64& actionCooldown, int confirmPressed, bo
         "Cartel Tactical Outfit"
     };
 
-    if (getDist(pos, copShopX, copShopY, copShopZ) <= 2.2f) {
+    if (getDist(pos, copShopX, copShopY, copShopZ) <= 2.4f) {
         if (activeRole != 0) {
             drawRect(0.50f, 0.84f, 0.42f, 0.07f, 100, 0, 0, 200);
             drawText("~r~Police Clothing Shop (Police Only!)", 0.33f, 0.825f, 0.38f);
@@ -1045,7 +1054,7 @@ void handleClothingShops(int isOpen, u64& actionCooldown, int confirmPressed, bo
         }
     }
 
-    if (getDist(pos, gangShopX, gangShopY, gangShopZ) <= 2.2f) {
+    if (getDist(pos, gangShopX, gangShopY, gangShopZ) <= 2.4f) {
         if (activeRole != 1) {
             drawRect(0.50f, 0.84f, 0.42f, 0.07f, 100, 0, 0, 200);
             drawText("~r~Gang Clothing Shop (Gang Members Only!)", 0.32f, 0.825f, 0.38f);
@@ -1110,13 +1119,13 @@ int findNearestBuyerPed(Vector3 myPos, float maxRadius) {
 }
 
 void handleCarDealership(int isOpen, u64& actionCooldown, int confirmPressed, bool rJustPressed) {
-    float buyX = -45.0f, buyY = -1098.0f, buyZ = 26.4f;
-    float setX = -38.0f, setY = -1101.0f, setZ = 26.4f;
-    float sellX = -31.0f, sellY = -1104.0f, sellZ = 26.4f;
+    float buyX = -44.0f, buyY = -1114.0f, buyZ = fixZ(-44.0f, -1114.0f, 26.4f);
+    float setX = -37.0f, setY = -1114.0f, setZ = fixZ(-37.0f, -1114.0f, 26.4f);
+    float sellX = -30.0f, sellY = -1114.0f, sellZ = fixZ(-30.0f, -1114.0f, 26.4f);
 
-    drawColorMarker(buyX, buyY, buyZ, 0, 140, 255, 2.5f);
-    drawColorMarker(setX, setY, setZ, 255, 215, 0, 2.5f);
-    drawColorMarker(sellX, sellY, sellZ, 0, 230, 90, 2.5f);
+    drawColorMarker(buyX, buyY, buyZ, 0, 140, 255, 2.6f);
+    drawColorMarker(setX, setY, setZ, 255, 215, 0, 2.6f);
+    drawColorMarker(sellX, sellY, sellZ, 0, 230, 90, 2.6f);
 
     if (isOpen != 0) return;
 
@@ -1127,9 +1136,9 @@ void handleCarDealership(int isOpen, u64& actionCooldown, int confirmPressed, bo
     Vector3 pos = *(Vector3*)nativeCall();
     u64 now = GetTickCount64();
 
-    bool inBuyZone = (getDist(pos, buyX, buyY, buyZ) <= 2.6f);
-    bool inSetZone = (getDist(pos, setX, setY, setZ) <= 2.6f);
-    bool inSellZone = (getDist(pos, sellX, sellY, sellZ) <= 3.5f);
+    bool inBuyZone = (getDist(pos, buyX, buyY, buyZ) <= 2.8f);
+    bool inSetZone = (getDist(pos, setX, setY, setZ) <= 2.8f);
+    bool inSellZone = (getDist(pos, sellX, sellY, sellZ) <= 3.6f);
 
     if (inBuyZone) {
         if (rJustPressed) {
@@ -1138,7 +1147,7 @@ void handleCarDealership(int isOpen, u64& actionCooldown, int confirmPressed, bo
         previewRotation += 0.6f;
         if (previewRotation >= 360.0f) previewRotation = 0.0f;
 
-        updatePreviewVehicle(dealershipCars[dealerShopIdx].model, -42.5f, -1093.0f, 26.4f, previewRotation);
+        updatePreviewVehicle(dealershipCars[dealerShopIdx].model, -44.0f, -1107.0f, fixZ(-44.0f, -1107.0f, 26.4f), previewRotation);
 
         drawRect(0.50f, 0.83f, 0.56f, 0.10f, 0, 0, 0, 220);
         char line1[128];
@@ -1320,16 +1329,16 @@ int isClosePressed() {
 }
 
 void handlePersonalOwnedGarage(int isOpen, u64& actionCooldown, int confirmPressed, bool rJustPressed, Vector3 pos) {
-    float copOwnedX = 461.0f, copOwnedY = -1017.4f, copOwnedZ = 28.4f;
-    float gangOwnedX = 905.5f, gangOwnedY = -2120.0f, gangOwnedZ = 30.5f;
+    float copOwnedX = 463.5f, copOwnedY = -1019.5f, copOwnedZ = fixZ(463.5f, -1019.5f, 28.4f);
+    float gangOwnedX = 905.5f, gangOwnedY = -2120.0f, gangOwnedZ = fixZ(905.5f, -2120.0f, 30.5f);
 
-    drawColorMarker(copOwnedX, copOwnedY, copOwnedZ, 180, 0, 255, 2.4f);
-    drawColorMarker(gangOwnedX, gangOwnedY, gangOwnedZ, 180, 0, 255, 2.4f);
+    drawColorMarker(copOwnedX, copOwnedY, copOwnedZ, 180, 0, 255, 2.5f);
+    drawColorMarker(gangOwnedX, gangOwnedY, gangOwnedZ, 180, 0, 255, 2.5f);
 
     if (isOpen != 0) return;
 
-    bool atCopOwned = (activeRole == 0 && getDist(pos, copOwnedX, copOwnedY, copOwnedZ) <= 2.5f);
-    bool atGangOwned = (activeRole == 1 && getDist(pos, gangOwnedX, gangOwnedY, gangOwnedZ) <= 2.5f);
+    bool atCopOwned = (activeRole == 0 && getDist(pos, copOwnedX, copOwnedY, copOwnedZ) <= 2.6f);
+    bool atGangOwned = (activeRole == 1 && getDist(pos, gangOwnedX, gangOwnedY, gangOwnedZ) <= 2.6f);
 
     if (atCopOwned || atGangOwned) {
         if (myOwnedCars.empty()) {
@@ -1347,8 +1356,8 @@ void handlePersonalOwnedGarage(int isOpen, u64& actionCooldown, int confirmPress
         previewRotation += 0.6f;
         if (previewRotation >= 360.0f) previewRotation = 0.0f;
 
-        if (atCopOwned) updatePreviewVehicle(oc.model.c_str(), 461.0f, -1012.5f, 28.4f, previewRotation);
-        else updatePreviewVehicle(oc.model.c_str(), 905.5f, -2115.0f, 30.5f, previewRotation);
+        if (atCopOwned) updatePreviewVehicle(oc.model.c_str(), 463.5f, -1014.5f, fixZ(463.5f, -1014.5f, 28.4f), previewRotation);
+        else updatePreviewVehicle(oc.model.c_str(), 905.5f, -2115.0f, fixZ(905.5f, -2115.0f, 30.5f), previewRotation);
 
         drawRect(0.50f, 0.84f, 0.54f, 0.08f, 0, 0, 0, 210);
         char msg[160];
@@ -1367,10 +1376,10 @@ void ScriptMain() {
 
     createCustomBlip(441.0f, -982.0f, 30.6f, 60, 3, "Police Station");
     createCustomBlip(895.0f, -2120.0f, 30.5f, 84, 1, "Gang Base");
-    createCustomBlip(-42.0f, -1099.0f, 26.4f, 225, 2, "Car Dealership (Buy/Sell)");
-    createCustomBlip(255.0f, -1261.0f, 29.1f, 361, 47, "Gas / Wash / Repair / Custom");
-    createCustomBlip(450.0f, -992.0f, 30.6f, 73, 3, "Police Clothing Shop");
-    createCustomBlip(115.0f, -1961.0f, 21.3f, 73, 2, "Gang Clothing Shop");
+    createCustomBlip(-40.0f, -1114.0f, 26.4f, 225, 2, "Car Dealership (Buy/Sell)");
+    createCustomBlip(255.0f, -1261.0f, 29.2f, 361, 47, "Gas / Wash / Repair / Custom");
+    createCustomBlip(428.0f, -982.0f, 30.7f, 73, 3, "Police Clothing Shop");
+    createCustomBlip(105.0f, -1942.0f, 20.8f, 73, 2, "Gang Clothing Shop");
 
     int isOpen = 1;
     int selectedIndex = 0;
@@ -1500,19 +1509,19 @@ void ScriptMain() {
             nativeInit(0x997ABD671D25CA0BULL);
             pushArg(ped); pushArg(0);
             if ((*(int*)nativeCall()) != 0) {
-                if (getDist(pos, 244.0f, -1261.0f, 29.1f) <= 3.5f) inCustomZone = true;
+                if (getDist(pos, 241.0f, -1261.0f, 29.2f) <= 3.6f) inCustomZone = true;
             }
 
             bool inAnyInteractiveZone =
                 (isOpen == 0 && activeRole == 0 && inCopGarage == 1) ||
                 (isOpen == 0 && activeRole == 1 && inGangGarage == 1) ||
-                (isOpen == 0 && getDist(pos, -45.0f, -1098.0f, 26.4f) <= 2.6f) ||
-                (isOpen == 0 && getDist(pos, -38.0f, -1101.0f, 26.4f) <= 2.6f) ||
-                (isOpen == 0 && getDist(pos, -31.0f, -1104.0f, 26.4f) <= 3.5f) ||
-                (isOpen == 0 && getDist(pos, 450.0f, -992.0f, 30.6f) <= 2.2f) ||
-                (isOpen == 0 && getDist(pos, 115.0f, -1961.0f, 21.3f) <= 2.2f) ||
-                (isOpen == 0 && activeRole == 0 && getDist(pos, 461.0f, -1017.4f, 28.4f) <= 2.5f) ||
-                (isOpen == 0 && activeRole == 1 && getDist(pos, 905.5f, -2120.0f, 30.5f) <= 2.5f) ||
+                (isOpen == 0 && getDist(pos, -44.0f, -1114.0f, 26.4f) <= 2.8f) ||
+                (isOpen == 0 && getDist(pos, -37.0f, -1114.0f, 26.4f) <= 2.8f) ||
+                (isOpen == 0 && getDist(pos, -30.0f, -1114.0f, 26.4f) <= 3.6f) ||
+                (isOpen == 0 && getDist(pos, 428.0f, -982.0f, 30.7f) <= 2.4f) ||
+                (isOpen == 0 && getDist(pos, 105.0f, -1942.0f, 20.8f) <= 2.4f) ||
+                (isOpen == 0 && activeRole == 0 && getDist(pos, 463.5f, -1019.5f, 28.4f) <= 2.6f) ||
+                (isOpen == 0 && activeRole == 1 && getDist(pos, 905.5f, -2120.0f, 30.5f) <= 2.6f) ||
                 inCustomZone;
 
             if (isOpen == 0 && activeRole == 0 && inCopGarage == 1) {
