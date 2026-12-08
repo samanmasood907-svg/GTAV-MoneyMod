@@ -45,8 +45,7 @@ void notify(const char* text) {
     nativeCall();
 
     nativeInit(0x2ED7843F8F801023ULL);
-    pushArg(0);
-    pushArg(1);
+    pushArg(0); pushArg(1);
     nativeCall();
 }
 
@@ -56,15 +55,11 @@ void drawText(const char* text, float x, float y, float scale) {
     nativeCall();
 
     nativeInit(0x07C837F9A01C34C9ULL);
-    pushArg(scale);
-    pushArg(scale);
+    pushArg(scale); pushArg(scale);
     nativeCall();
 
     nativeInit(0xBE6B23FFA53FB442ULL);
-    pushArg(255);
-    pushArg(255);
-    pushArg(255);
-    pushArg(255);
+    pushArg(255); pushArg(255); pushArg(255); pushArg(255);
     nativeCall();
 
     nativeInit(0x2513DFB0FB8400FEULL);
@@ -79,49 +74,75 @@ void drawText(const char* text, float x, float y, float scale) {
     nativeCall();
 
     nativeInit(0xCD015E5BB0D96A57ULL);
-    pushArg(x);
-    pushArg(y);
+    pushArg(x); pushArg(y);
     nativeCall();
 }
 
 void drawRect(float x, float y, float w, float h, int r, int g, int b, int a) {
     nativeInit(0x3A618A217E5154F0ULL);
-    pushArg(x);
-    pushArg(y);
-    pushArg(w);
-    pushArg(h);
-    pushArg(r);
-    pushArg(g);
-    pushArg(b);
-    pushArg(a);
+    pushArg(x); pushArg(y);
+    pushArg(w); pushArg(h);
+    pushArg(r); pushArg(g); pushArg(b); pushArg(a);
     nativeCall();
 }
 
-void drawRedMarker(float x, float y, float z) {
+void drawColorMarker(float x, float y, float z, int r, int g, int b) {
     nativeInit(0x28477EC23D892089ULL);
     pushArg(1);
-    pushArg(x);
-    pushArg(y);
-    pushArg(z - 1.0f);
+    pushArg(x); pushArg(y); pushArg(z - 1.0f);
     pushArg(0.0f); pushArg(0.0f); pushArg(0.0f);
     pushArg(0.0f); pushArg(0.0f); pushArg(0.0f);
     pushArg(2.5f); pushArg(2.5f); pushArg(1.0f);
-    pushArg(255); pushArg(0); pushArg(0); pushArg(160);
+    pushArg(r); pushArg(g); pushArg(b); pushArg(160);
     pushArg(0); pushArg(0); pushArg(2); pushArg(0);
     pushArg((u64)0); pushArg((u64)0); pushArg(0);
     nativeCall();
 }
+
+void createCustomBlip(float x, float y, float z, int sprite, int color, const char* name) {
+    nativeInit(0x5A039BB0BCA604B6ULL);
+    pushArg(x); pushArg(y); pushArg(z);
+    int blip = *(int*)nativeCall();
+
+    nativeInit(0xDF735600A4696DAFULL);
+    pushArg(blip); pushArg(sprite);
+    nativeCall();
+
+    nativeInit(0x03D7FB09E75D6B7EULL);
+    pushArg(blip); pushArg(color);
+    nativeCall();
+
+    nativeInit(0xD38744167B2FA257ULL);
+    pushArg(blip); pushArg(1.2f);
+    nativeCall();
+
+    nativeInit(0xBE8BE4FE60E27B72ULL);
+    pushArg(blip); pushArg(0);
+    nativeCall();
+
+    nativeInit(0xF9113A30DE5C6670ULL);
+    pushArg("STRING");
+    nativeCall();
+
+    nativeInit(0x6C188BE134E074AAULL);
+    pushArg(name);
+    nativeCall();
+
+    nativeInit(0xBC38B49BCB83BC9BULL);
+    pushArg(blip);
+    nativeCall();
+}
 bool loadModelSafe(u32 model) {
-    nativeInit(0xC0296A2EDF545E92ULL); // IS_MODEL_IN_CDIMAGE
+    nativeInit(0xC0296A2EDF545E92ULL);
     pushArg(model);
     if ((*(int*)nativeCall()) == 0) return false;
 
-    nativeInit(0x963D27A58DF860ACULL); // REQUEST_MODEL
+    nativeInit(0x963D27A58DF860ACULL);
     pushArg(model);
     nativeCall();
 
     for (int i = 0; i < 500; i++) {
-        nativeInit(0x98A4EB5D89A0C952ULL); // HAS_MODEL_LOADED
+        nativeInit(0x98A4EB5D89A0C952ULL);
         pushArg(model);
         if ((*(int*)nativeCall()) != 0) return true;
         scriptWait(10);
@@ -136,29 +157,28 @@ void changeModel(const char* modelName) {
         return;
     }
 
-    nativeInit(0x4F8644AF03D0E0D6ULL); // PLAYER_ID
+    nativeInit(0x4F8644AF03D0E0D6ULL);
     int player = *(int*)nativeCall();
 
-    nativeInit(0x00A1CADD00108836ULL); // SET_PLAYER_MODEL
-    pushArg(player);
-    pushArg(model);
+    nativeInit(0x00A1CADD00108836ULL);
+    pushArg(player); pushArg(model);
     nativeCall();
 
-    nativeInit(0xD80958FC74E988A6ULL); // PLAYER_PED_ID
+    nativeInit(0xD80958FC74E988A6ULL);
     int newPed = *(int*)nativeCall();
 
-    nativeInit(0x45EEE61580806D63ULL); // SET_PED_DEFAULT_COMPONENT_VARIATION
+    nativeInit(0x45EEE61580806D63ULL);
     pushArg(newPed);
     nativeCall();
 
-    nativeInit(0xE532F5D78798DAABULL); // SET_MODEL_AS_NO_LONGER_NEEDED
+    nativeInit(0xE532F5D78798DAABULL);
     pushArg(model);
     nativeCall();
 }
 
 int lastSpawnedVeh = 0;
 
-void spawnPoliceVehicle(const char* vehName) {
+void spawnRoleVehicle(const char* vehName, bool isPolice) {
     u32 model = getHashKey(vehName);
     if (!loadModelSafe(model)) {
         notify("~r~Failed to load vehicle model!");
@@ -166,32 +186,28 @@ void spawnPoliceVehicle(const char* vehName) {
     }
 
     if (lastSpawnedVeh != 0) {
-        nativeInit(0x7239B21A38F536BAULL); // DOES_ENTITY_EXIST
+        nativeInit(0x7239B21A38F536BAULL);
         pushArg(lastSpawnedVeh);
         if ((*(int*)nativeCall()) != 0) {
-            nativeInit(0xEA386986E786A54FULL); // DELETE_VEHICLE
+            nativeInit(0xEA386986E786A54FULL);
             pushArg(&lastSpawnedVeh);
             nativeCall();
         }
         lastSpawnedVeh = 0;
     }
 
-    nativeInit(0x19AAC8F07BFEC53EULL); // IS_MODEL_A_VEHICLE
+    nativeInit(0x19AAC8F07BFEC53EULL);
     pushArg(model);
-    if ((*(int*)nativeCall()) == 0) {
-        notify("~r~Not a valid vehicle model!");
-        return;
-    }
+    if ((*(int*)nativeCall()) == 0) return;
 
-    nativeInit(0xD80958FC74E988A6ULL); // PLAYER_PED_ID
+    nativeInit(0xD80958FC74E988A6ULL);
     int ped = *(int*)nativeCall();
 
-    nativeInit(0x3FEF770D40960D5AULL); // GET_ENTITY_COORDS
-    pushArg(ped);
-    pushArg(1);
+    nativeInit(0x3FEF770D40960D5AULL);
+    pushArg(ped); pushArg(1);
     Vector3 pPos = *(Vector3*)nativeCall();
 
-    nativeInit(0xE83D4F9BA2A38914ULL); // GET_ENTITY_HEADING
+    nativeInit(0xE83D4F9BA2A38914ULL);
     pushArg(ped);
     float heading = *(float*)nativeCall();
 
@@ -200,41 +216,34 @@ void spawnPoliceVehicle(const char* vehName) {
     float spawnY = pPos.y + cosf(rad) * 3.5f;
     float spawnZ = pPos.z + 0.5f;
 
-    nativeInit(0x07503F7948F491A7ULL); // REQUEST_COLLISION_AT_COORD
-    pushArg(spawnX);
-    pushArg(spawnY);
-    pushArg(spawnZ);
+    nativeInit(0x07503F7948F491A7ULL);
+    pushArg(spawnX); pushArg(spawnY); pushArg(spawnZ);
     nativeCall();
 
-    nativeInit(0xAF35D0D2583051B0ULL); // CREATE_VEHICLE
+    nativeInit(0xAF35D0D2583051B0ULL);
     pushArg(model);
-    pushArg(spawnX);
-    pushArg(spawnY);
-    pushArg(spawnZ);
+    pushArg(spawnX); pushArg(spawnY); pushArg(spawnZ);
     pushArg(heading);
-    pushArg(0); // isNetwork = 0 (زۆر گرنگە بۆ وەشانی مۆبایل و ئۆفلاین)
-    pushArg(0); // bScriptHostVeh = 0
-    pushArg(0);
+    pushArg(0); pushArg(0); pushArg(0);
     int veh = *(int*)nativeCall();
 
     if (veh != 0) {
         lastSpawnedVeh = veh;
 
-        nativeInit(0x49733E92263139D1ULL); // SET_VEHICLE_ON_GROUND_PROPERLY
+        nativeInit(0x49733E92263139D1ULL);
         pushArg(veh);
         nativeCall();
 
-        nativeInit(0xF75B0D629E1C063DULL); // SET_PED_INTO_VEHICLE
-        pushArg(ped);
-        pushArg(veh);
-        pushArg(-1);
+        nativeInit(0xF75B0D629E1C063DULL);
+        pushArg(ped); pushArg(veh); pushArg(-1);
         nativeCall();
 
-        nativeInit(0xE532F5D78798DAABULL); // SET_MODEL_AS_NO_LONGER_NEEDED
+        nativeInit(0xE532F5D78798DAABULL);
         pushArg(model);
         nativeCall();
 
-        notify("~b~Police Vehicle Spawned!");
+        if (isPolice) notify("~b~Police Vehicle Spawned!");
+        else notify("~g~Gang Vehicle Spawned!");
     } else {
         notify("~r~Failed to spawn vehicle!");
     }
@@ -245,11 +254,8 @@ void giveWeaponHash(u32 weaponHash, int ammo) {
     int ped = *(int*)nativeCall();
 
     nativeInit(0xBF0FD6E56C964FCBULL);
-    pushArg(ped);
-    pushArg(weaponHash);
-    pushArg(ammo);
-    pushArg(0);
-    pushArg(1);
+    pushArg(ped); pushArg(weaponHash); pushArg(ammo);
+    pushArg(0); pushArg(1);
     nativeCall();
 }
 
@@ -258,15 +264,33 @@ void removeAllWeapons() {
     int ped = *(int*)nativeCall();
 
     nativeInit(0xF25DF915FA38C5F3ULL);
-    pushArg(ped);
-    pushArg(1);
+    pushArg(ped); pushArg(1);
     nativeCall();
 }
-
 int activeRole = 2;
+int activeOutfit = 0;
+u64 weaponBanEndTime = 0;
+
+void giveRoleLoadout(int role) {
+    removeAllWeapons();
+    if (GetTickCount64() < weaponBanEndTime) return;
+
+    if (role == 0) {
+        giveWeaponHash(0x678B81B1, 1);
+        giveWeaponHash(0x3656C8C1, 1);
+        giveWeaponHash(0x5EF9FEC4, 250);
+        giveWeaponHash(0x83BF0278, 500);
+    } else if (role == 1) {
+        giveWeaponHash(0x99B507EA, 1);
+        giveWeaponHash(0x1B06D571, 200);
+        giveWeaponHash(0x13532244, 400);
+        giveWeaponHash(0xBFEFFF6D, 600);
+    }
+}
 
 void applySelection(int role, int outfit) {
     activeRole = role;
+    activeOutfit = outfit;
     nativeInit(0x4F8644AF03D0E0D6ULL);
     int player = *(int*)nativeCall();
 
@@ -283,15 +307,10 @@ void applySelection(int role, int outfit) {
         }
 
         scriptWait(250);
-        removeAllWeapons();
-        giveWeaponHash(0x678B81B1, 1);
-        giveWeaponHash(0x3656C8C1, 1);
-        giveWeaponHash(0x5EF9FEC4, 250);
-        giveWeaponHash(0x83BF0278, 500);
+        giveRoleLoadout(0);
 
         nativeInit(0x32C62AA929C2DA6AULL);
-        pushArg(player);
-        pushArg(1);
+        pushArg(player); pushArg(1);
         nativeCall();
     }
     else if (role == 1) {
@@ -307,15 +326,10 @@ void applySelection(int role, int outfit) {
         }
 
         scriptWait(250);
-        removeAllWeapons();
-        giveWeaponHash(0x99B507EA, 1);
-        giveWeaponHash(0x1B06D571, 200);
-        giveWeaponHash(0x13532244, 400);
-        giveWeaponHash(0xBFEFFF6D, 600);
+        giveRoleLoadout(1);
 
         nativeInit(0x32C62AA929C2DA6AULL);
-        pushArg(player);
-        pushArg(0);
+        pushArg(player); pushArg(0);
         nativeCall();
     }
     else {
@@ -324,24 +338,157 @@ void applySelection(int role, int outfit) {
         removeAllWeapons();
 
         nativeInit(0x32C62AA929C2DA6AULL);
-        pushArg(player);
-        pushArg(0);
+        pushArg(player); pushArg(0);
         nativeCall();
 
         notify("~w~Civilian Role Selected (No Weapons)");
     }
 }
+
+void setGangDoorsLocked(bool locked) {
+    u32 frontDoorModel = getHashKey("v_ilev_fa_frontdoor");
+    u32 backDoorModel  = getHashKey("v_ilev_fa_backdoor");
+
+    nativeInit(0x6F8838D03D1DC226ULL);
+    pushArg((u32)0x11223344);
+    pushArg(frontDoorModel);
+    pushArg(-14.86892f); pushArg(-1441.182f); pushArg(31.19323f);
+    pushArg(0); pushArg(0); pushArg(0);
+    nativeCall();
+
+    nativeInit(0x6F8838D03D1DC226ULL);
+    pushArg((u32)0x11223345);
+    pushArg(backDoorModel);
+    pushArg(-14.0725f); pushArg(-1427.648f); pushArg(31.19323f);
+    pushArg(0); pushArg(0); pushArg(0);
+    nativeCall();
+
+    int state = locked ? 1 : 0;
+
+    nativeInit(0x6BAB9442830C7F53ULL);
+    pushArg((u32)0x11223344);
+    pushArg(state);
+    pushArg(0); pushArg(1);
+    nativeCall();
+
+    nativeInit(0x6BAB9442830C7F53ULL);
+    pushArg((u32)0x11223345);
+    pushArg(state);
+    pushArg(0); pushArg(1);
+    nativeCall();
+}
+
+bool wasBanned = false;
+
+void enforceWeaponCooldown() {
+    u64 now = GetTickCount64();
+
+    if (now < weaponBanEndTime) {
+        wasBanned = true;
+
+        nativeInit(0xD80958FC74E988A6ULL);
+        int ped = *(int*)nativeCall();
+
+        nativeInit(0xADF692B254977C0CULL);
+        pushArg(ped); pushArg((u32)0xA2719263); pushArg(1);
+        nativeCall();
+
+        nativeInit(0xFE99B66D079CF6BCULL);
+        pushArg(0); pushArg(37); pushArg(1); nativeCall();
+        nativeInit(0xFE99B66D079CF6BCULL);
+        pushArg(0); pushArg(24); pushArg(1); nativeCall();
+        nativeInit(0xFE99B66D079CF6BCULL);
+        pushArg(0); pushArg(25); pushArg(1); nativeCall();
+        nativeInit(0xFE99B66D079CF6BCULL);
+        pushArg(0); pushArg(140); pushArg(1); nativeCall();
+
+        u64 remSec = (weaponBanEndTime - now) / 1000;
+        int mins = (int)(remSec / 60);
+        int secs = (int)(remSec % 60);
+
+        drawRect(0.50f, 0.05f, 0.34f, 0.045f, 120, 0, 0, 190);
+        char timerText[64];
+        std::snprintf(timerText, sizeof(timerText), "~r~No Weapons (Death Penalty): %02d:%02d", mins, secs);
+        drawText(timerText, 0.35f, 0.036f, 0.38f);
+    } else if (wasBanned) {
+        wasBanned = false;
+        giveRoleLoadout(activeRole);
+        notify("~g~5 Minutes Passed: Weapons Unlocked!");
+    }
+}
+void handleRoleRespawn() {
+    nativeInit(0xD80958FC74E988A6ULL);
+    int ped = *(int*)nativeCall();
+
+    nativeInit(0x4F8644AF03D0E0D6ULL);
+    int player = *(int*)nativeCall();
+
+    nativeInit(0x5F9532F3B5CC2551ULL);
+    pushArg(ped); pushArg(0);
+    int isDead = *(int*)nativeCall();
+
+    nativeInit(0x388A47C51ABDAC8EULL);
+    pushArg(player);
+    int isPlayerDead = *(int*)nativeCall();
+
+    if (isDead != 0 || isPlayerDead != 0) {
+        weaponBanEndTime = GetTickCount64() + 300000ULL;
+
+        if (activeRole == 0 || activeRole == 1) {
+            nativeInit(0x2131046957F31B04ULL);
+            pushArg(1);
+            nativeCall();
+
+            scriptWait(2000);
+
+            float rx = 0.0f, ry = 0.0f, rz = 0.0f, rHeading = 0.0f;
+            if (activeRole == 0) {
+                rx = 425.5f; ry = -979.5f; rz = 30.7f; rHeading = 90.0f;
+            } else {
+                rx = -18.5f; ry = -1448.0f; rz = 30.6f; rHeading = 320.0f;
+            }
+
+            nativeInit(0x07503F7948F491A7ULL);
+            pushArg(rx); pushArg(ry); pushArg(rz);
+            nativeCall();
+
+            nativeInit(0xEA23C49EAA83ACFBULL);
+            pushArg(rx); pushArg(ry); pushArg(rz);
+            pushArg(rHeading);
+            pushArg(1);
+            pushArg(0);
+            nativeCall();
+
+            scriptWait(300);
+            applySelection(activeRole, activeOutfit);
+
+            nativeInit(0xE20B3A342B438137ULL);
+            pushArg(player);
+            nativeCall();
+
+            if (activeRole == 0) notify("~b~Respawned at Police Station! ~r~(No weapons for 5 mins)");
+            else notify("~r~Respawned at Gang Hideout! ~r~(No weapons for 5 mins)");
+        } else {
+            while (true) {
+                scriptWait(200);
+                nativeInit(0x388A47C51ABDAC8EULL);
+                pushArg(player);
+                if ((*(int*)nativeCall()) == 0) break;
+            }
+            notify("~r~You died! No weapons allowed for 5 minutes.");
+        }
+    }
+}
+
 int isConfirmPressed() {
     int controls[3] = { 21, 201, 18 };
     for (int i = 0; i < 3; i++) {
         nativeInit(0x580417101DDB492FULL);
-        pushArg(0);
-        pushArg(controls[i]);
+        pushArg(0); pushArg(controls[i]);
         if ((*(int*)nativeCall()) != 0) return 1;
 
         nativeInit(0xF3A21BCD95725A4AULL);
-        pushArg(0);
-        pushArg(controls[i]);
+        pushArg(0); pushArg(controls[i]);
         if ((*(int*)nativeCall()) != 0) return 1;
     }
     return 0;
@@ -349,14 +496,19 @@ int isConfirmPressed() {
 
 int isClosePressed() {
     nativeInit(0x580417101DDB492FULL);
-    pushArg(0);
-    pushArg(22);
+    pushArg(0); pushArg(22);
     if ((*(int*)nativeCall()) != 0) return 1;
 
     nativeInit(0xF3A21BCD95725A4AULL);
-    pushArg(0);
-    pushArg(22);
+    pushArg(0); pushArg(22);
     return (*(int*)nativeCall()) != 0;
+}
+
+float getDist(Vector3 a, float bx, float by, float bz) {
+    float dx = a.x - bx;
+    float dy = a.y - by;
+    float dz = a.z - bz;
+    return sqrtf(dx * dx + dy * dy + dz * dz);
 }
 
 void enforcePoliceStationZone() {
@@ -364,28 +516,20 @@ void enforcePoliceStationZone() {
         nativeInit(0x4F8644AF03D0E0D6ULL);
         int player = *(int*)nativeCall();
         nativeInit(0x32C62AA929C2DA6AULL);
-        pushArg(player);
-        pushArg(1);
+        pushArg(player); pushArg(1);
         nativeCall();
         return;
     }
 
     nativeInit(0xD80958FC74E988A6ULL);
     int ped = *(int*)nativeCall();
-
     nativeInit(0x3FEF770D40960D5AULL);
-    pushArg(ped);
-    pushArg(1);
+    pushArg(ped); pushArg(1);
     Vector3 pos = *(Vector3*)nativeCall();
 
-    float dx = pos.x - 441.0f;
-    float dy = pos.y - (-982.0f);
-    float dz = pos.z - 30.6f;
-    if (sqrtf(dx * dx + dy * dy + dz * dz) <= 55.0f) {
+    if (getDist(pos, 441.0f, -982.0f, 30.6f) <= 55.0f) {
         nativeInit(0xADF692B254977C0CULL);
-        pushArg(ped);
-        pushArg((u32)0xA2719263);
-        pushArg(1);
+        pushArg(ped); pushArg((u32)0xA2719263); pushArg(1);
         nativeCall();
 
         nativeInit(0xFE99B66D079CF6BCULL);
@@ -399,9 +543,14 @@ void enforcePoliceStationZone() {
 
 void ScriptMain() {
     scriptWait(3000);
+
+    createCustomBlip(441.0f, -982.0f, 30.6f, 60, 3, "Police Station");
+    createCustomBlip(-14.3f, -1441.2f, 31.1f, 84, 1, "Gang Hideout");
+
     int isOpen = 1;
     int selectedIndex = 0;
-    int vehIndex = 0;
+    int copVehIndex = 0;
+    int gangVehIndex = 0;
     bool rDown = false;
 
     const char* items[7] = {
@@ -422,33 +571,56 @@ void ScriptMain() {
         "SWAT Riot Truck"
     };
 
+    const char* gangCars[4] = { "buccaneer2", "tornado5", "baller2", "kuruma" };
+    const char* gangCarNames[4] = {
+        "Gang Lowrider",
+        "Gang Classic",
+        "Cartel SUV",
+        "Armored Kuruma"
+    };
+
     while (true) {
         scriptWait(0);
 
+        handleRoleRespawn();
+        enforceWeaponCooldown();
         enforcePoliceStationZone();
 
-        drawRedMarker(454.6f, -1017.4f, 28.4f);
+        if (activeRole == 1) setGangDoorsLocked(false);
+        else setGangDoorsLocked(true);
+
+        drawColorMarker(454.6f, -1017.4f, 28.4f, 0, 120, 255);
+        drawColorMarker(-21.5f, -1445.0f, 30.6f, 0, 220, 80);
 
         nativeInit(0xD80958FC74E988A6ULL);
         int ped = *(int*)nativeCall();
         nativeInit(0x3FEF770D40960D5AULL);
-        pushArg(ped);
-        pushArg(1);
+        pushArg(ped); pushArg(1);
         Vector3 pos = *(Vector3*)nativeCall();
 
-        float gx = pos.x - 454.6f;
-        float gy = pos.y - (-1017.4f);
-        float gz = pos.z - 28.4f;
-        int inGarageCircle = (sqrtf(gx * gx + gy * gy + gz * gz) <= 2.5f) ? 1 : 0;
+        int inCopGarage  = (getDist(pos, 454.6f, -1017.4f, 28.4f) <= 2.5f) ? 1 : 0;
+        int inGangGarage = (getDist(pos, -21.5f, -1445.0f, 30.6f) <= 2.5f) ? 1 : 0;
 
-        if (isOpen == 0 && activeRole == 0 && inGarageCircle == 1) {
+        if (isOpen == 0 && activeRole == 0 && inCopGarage == 1) {
             drawRect(0.50f, 0.84f, 0.46f, 0.08f, 0, 0, 0, 200);
             char help[128];
-            std::snprintf(help, sizeof(help), "~b~Garage:~w~ %s | ~g~Sprint(A)~w~: Spawn | ~y~R~w~: Next", policeCarNames[vehIndex]);
+            std::snprintf(help, sizeof(help), "~b~Cop Garage:~w~ %s | ~g~Sprint(A)~w~: Spawn | ~y~R~w~: Next", policeCarNames[copVehIndex]);
             drawText(help, 0.28f, 0.82f, 0.38f);
 
             if (isConfirmPressed()) {
-                spawnPoliceVehicle(policeCars[vehIndex]);
+                spawnRoleVehicle(policeCars[copVehIndex], true);
+                scriptWait(600);
+            }
+        }
+
+        if (isOpen == 0 && activeRole == 1 && inGangGarage == 1) {
+            drawRect(0.50f, 0.84f, 0.46f, 0.08f, 0, 0, 0, 200);
+            char help[128];
+            std::snprintf(help, sizeof(help), "~g~Gang Garage:~w~ %s | ~g~Sprint(A)~w~: Spawn | ~y~R~w~: Next", gangCarNames[gangVehIndex]);
+            drawText(help, 0.28f, 0.82f, 0.38f);
+
+            if (isConfirmPressed()) {
+                spawnRoleVehicle(gangCars[gangVehIndex], false);
                 scriptWait(600);
             }
         }
@@ -456,8 +628,10 @@ void ScriptMain() {
         if (GetAsyncKeyState(0x52) & 0x8000) {
             if (!rDown) {
                 rDown = true;
-                if (isOpen == 0 && activeRole == 0 && inGarageCircle == 1) {
-                    vehIndex = (vehIndex + 1) % 4;
+                if (isOpen == 0 && activeRole == 0 && inCopGarage == 1) {
+                    copVehIndex = (copVehIndex + 1) % 4;
+                } else if (isOpen == 0 && activeRole == 1 && inGangGarage == 1) {
+                    gangVehIndex = (gangVehIndex + 1) % 4;
                 } else if (isOpen == 0) {
                     isOpen = 1;
                     selectedIndex = 0;
