@@ -3,6 +3,7 @@
 #include <string>
 #include <cmath>
 #include <cstdio>
+#include <type_traits>
 
 extern "C" __declspec(dllimport) void scriptRegister(HMODULE module, void(*LP_SCRIPT_MAIN)());
 extern "C" __declspec(dllimport) void scriptUnregister(HMODULE module);
@@ -12,25 +13,54 @@ extern "C" __declspec(dllimport) void nativePush64(UINT64 val);
 extern "C" __declspec(dllimport) PUINT64 nativeCall();
 
 template <typename T>
-T invoke(UINT64 hash) { nativeInit(hash); return *reinterpret_cast<T*>(nativeCall()); }
+T invoke(UINT64 hash) {
+    nativeInit(hash);
+    if constexpr (std::is_void<T>::value) { nativeCall(); }
+    else { return *reinterpret_cast<T*>(nativeCall()); }
+}
 
 template <typename T, typename P1>
-T invoke(UINT64 hash, P1 p1) { nativeInit(hash); nativePush64(*(UINT64*)&p1); return *reinterpret_cast<T*>(nativeCall()); }
+T invoke(UINT64 hash, P1 p1) {
+    nativeInit(hash); nativePush64(*(UINT64*)&p1);
+    if constexpr (std::is_void<T>::value) { nativeCall(); }
+    else { return *reinterpret_cast<T*>(nativeCall()); }
+}
 
 template <typename T, typename P1, typename P2>
-T invoke(UINT64 hash, P1 p1, P2 p2) { nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); return *reinterpret_cast<T*>(nativeCall()); }
+T invoke(UINT64 hash, P1 p1, P2 p2) {
+    nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2);
+    if constexpr (std::is_void<T>::value) { nativeCall(); }
+    else { return *reinterpret_cast<T*>(nativeCall()); }
+}
 
 template <typename T, typename P1, typename P2, typename P3>
-T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3) { nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); nativePush64(*(UINT64*)&p3); return *reinterpret_cast<T*>(nativeCall()); }
+T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3) {
+    nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); nativePush64(*(UINT64*)&p3);
+    if constexpr (std::is_void<T>::value) { nativeCall(); }
+    else { return *reinterpret_cast<T*>(nativeCall()); }
+}
 
 template <typename T, typename P1, typename P2, typename P3, typename P4>
-T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3, P4 p4) { nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); nativePush64(*(UINT64*)&p3); nativePush64(*(UINT64*)&p4); return *reinterpret_cast<T*>(nativeCall()); }
+T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3, P4 p4) {
+    nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); nativePush64(*(UINT64*)&p3); nativePush64(*(UINT64*)&p4);
+    if constexpr (std::is_void<T>::value) { nativeCall(); }
+    else { return *reinterpret_cast<T*>(nativeCall()); }
+}
 
 template <typename T, typename P1, typename P2, typename P3, typename P4, typename P5>
-T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3, P4 p4, P5 p5) { nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); nativePush64(*(UINT64*)&p3); nativePush64(*(UINT64*)&p4); nativePush64(*(UINT64*)&p5); return *reinterpret_cast<T*>(nativeCall()); }
+T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3, P4 p4, P5 p5) {
+    nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); nativePush64(*(UINT64*)&p3); nativePush64(*(UINT64*)&p4); nativePush64(*(UINT64*)&p5);
+    if constexpr (std::is_void<T>::value) { nativeCall(); }
+    else { return *reinterpret_cast<T*>(nativeCall()); }
+}
 
 template <typename T, typename P1, typename P2, typename P3, typename P4, typename P5, typename P6>
-T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3, P4 p4, P5 p5, P6 p6) { nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); nativePush64(*(UINT64*)&p3); nativePush64(*(UINT64*)&p4); nativePush64(*(UINT64*)&p5); nativePush64(*(UINT64*)&p6); return *reinterpret_cast<T*>(nativeCall()); }
+T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3, P4 p4, P5 p5, P6 p6) {
+    nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); nativePush64(*(UINT64*)&p3); nativePush64(*(UINT64*)&p4); nativePush64(*(UINT64*)&p5); nativePush64(*(UINT64*)&p6);
+    if constexpr (std::is_void<T>::value) { nativeCall(); }
+    else { return *reinterpret_cast<T*>(nativeCall()); }
+}
+
 struct Vector3 { float x, y, z; };
 float GetDist(Vector3 a, Vector3 b) { return sqrtf((a.x - b.x)*(a.x - b.x) + (a.y - b.y)*(a.y - b.y) + (a.z - b.z)*(a.z - b.z)); }
 int PlayerPed() { return invoke<int>(0xD80958FC74E988A6); }
@@ -132,6 +162,7 @@ int GetClosestPedNear(Vector3 pos, float radius, int ignorePed) {
     }
     return closest;
 }
+
 int playerRole = 0, menuState = 1, selIdx = 0, cuffedPed = 0;
 float fuel = 100.0f;
 bool isCuffed = false;
@@ -179,6 +210,7 @@ void ScriptMain() {
         DrawMarker(policeGarage.x, policeGarage.y, policeGarage.z, 2.5f, 255, 0, 0);
         DrawMarker(carDealer.x, carDealer.y, carDealer.z, 2.5f, 255, 220, 0);
         DrawMarker(gasStation.x, gasStation.y, gasStation.z, 3.0f, 255, 120, 0);
+
         if (menuState == 0) {
             if (GetDist(pPos, policeShop) < 1.6f) {
                 if (playerRole == 1) { DrawSubtitle("Dugmay ~y~A ~w~dagra bo Shoppingi Police"); if (KeyJustPressed('A')) { menuState = 2; selIdx = 0; } }
@@ -227,6 +259,7 @@ void ScriptMain() {
             DrawTextUI(fTxt, cx, cy - 0.03f, 0.35f, fuel > 25 ? 50 : 255, fuel > 25 ? 255 : 50, 50, true);
             DrawTextUI(hTxt, cx, cy + 0.01f, 0.35f, 50, 200, 255, true);
         }
+
         if (menuState > 0) {
             std::vector<std::string> items;
             std::string title = "";
@@ -248,70 +281,68 @@ void ScriptMain() {
                     else { playerRole = 2; SetCoords(ped, 106.5f, -1941.2f, 20.8f); menuState = 3; selIdx = 0; }
                 }
                 else if (menuState == 2) {
-                    if (selIdx == 0) { invoke<void>(0x262B14F48D29DE80, ped, 11, 55, 0, 0); invoke<void>(0x262B14F48D29DE80, ped, 4, 35, 0, 0); Notify("~b~Jli Polist poshi!"); }
-                    else if (selIdx == 1) { invoke<void>(0x262B14F48D29DE80, ped, 11, 53, 0, 0); invoke<void>(0x262B14F48D29DE80, ped, 4, 33, 0, 0); Notify("~b~Jli SWAT poshi!"); }
-                    else { menuState = 0; float bx = 441.2f, by = -981.9f, bz = 30.6f; int b = invoke<int>(0x5A039BB0BCA604B6, *(UINT64*)&bx, *(UINT64*)&by, *(UINT64*)&bz); invoke<void>(0x03D7FB09E75D6B7E, b, 3); invoke<void>(0x4F7D8A9BFB0B43E9, b, 1); Notify("~b~Shweni Police Station la map dyarikra!"); }
-                }
-                else if (menuState == 3) {
-                    if (selIdx == 0) { invoke<void>(0x262B14F48D29DE80, ped, 11, 14, 0, 0); invoke<void>(0x262B14F48D29DE80, ped, 4, 7, 0, 0); Notify("~g~Jli Gang Sawzt poshi!"); }
-                    else if (selIdx == 1) { invoke<void>(0x262B14F48D29DE80, ped, 11, 14, 2, 0); invoke<void>(0x262B14F48D29DE80, ped, 4, 7, 2, 0); Notify("~p~Jli Gang Mort poshi!"); }
-                    else { menuState = 0; float bx = 85.4f, by = -1959.5f, bz = 20.7f; int b = invoke<int>(0x5A039BB0BCA604B6, *(UINT64*)&bx, *(UINT64*)&by, *(UINT64*)&bz); invoke<void>(0x03D7FB09E75D6B7E, b, 2); invoke<void>(0x4F7D8A9BFB0B43E9, b, 1); Notify("~g~Shweni Gang Base la map dyarikra!"); }
-                }
-                else if (menuState == 4) {
-                    int target = (cuffedPed != 0 && invoke<bool>(0x7239B21A38F536BA, cuffedPed)) ? cuffedPed : GetClosestPedNear(pPos, 3.5f, ped);
-                    if (target == 0) Notify("~r~Hich kasek la nzikt niya!");
-                    else {
-                        if (selIdx == 0) { isCuffed = !isCuffed; cuffedPed = isCuffed ? target : 0; invoke<void>(0xE1EF3C1216AFF2CD, target); invoke<void>(0x8B3B71C80A29A4BB, target, isCuffed); Notify(isCuffed ? "~y~Kalapcha kra!" : "~g~Kalapcha krayawa!"); }
-                        else if (selIdx == 1) { AddMoney(950); Notify("~g~Robbery: $950 dola wargrt!"); }
-                        else if (selIdx == 2) {
-                            int veh = invoke<int>(0xF75CD622806185DA, *(UINT64*)&pPos.x, *(UINT64*)&pPos.y, *(UINT64*)&pPos.z, 6.0f, 0, 70);
-                            if (veh != 0) { invoke<void>(0xF75B0D629E1C063D, target, veh, 2); Notify("~b~Xraya naw sayara."); }
-                            else Notify("~r~Sayara la nzikt niya!");
-                        }
-                        else if (selIdx == 3) {
-                            if (invoke<bool>(0x997ABD671D25CA0B, target, 0)) {
-                                int veh = invoke<int>(0x9A9112A0FE9A4713, target, 0);
-                                invoke<void>(0xD3DBCE61A490BE02, target, veh, 0);
-                                Notify("~y~Henraya darawa la sayara.");
-                            }
-                        }
-                    }
-                    menuState = 0;
-                }
-                else if (menuState == 5) {
-                    const char* pCars[6] = { "police", "police2", "police3", "police4", "policeb", "riot" };
-                    SpawnCar(pCars[selIdx], 452.1f, -1013.5f, 28.4f); fuel = 100.0f; menuState = 0;
-                }
-                else if (menuState == 6) {
-                    const char* dCars[6] = { "t20", "zentorno", "kuruma", "sultanrs", "dominator", "bati" };
-                    int prices[6] = { 80000, 65000, 45000, 35000, 20000, 12000 };
-                    AddMoney(-prices[selIdx]); SpawnCar(dCars[selIdx], -43.8f, -1093.0f, 26.4f); fuel = 100.0f; Notify("~g~Sayaraka krra!"); menuState = 0;
-                }
-                else if (menuState == 7) {
-                    int veh = invoke<int>(0x9A9112A0FE9A4713, ped, 0);
-                    if (selIdx == 0) { fuel = 100.0f; AddMoney(-100); invoke<void>(0x2497C4717C8B881E, veh, 1, 1, 0); Notify("~g~Banzin prkrayawa!"); }
-                    else if (selIdx == 1) { AddMoney(-250); invoke<void>(0x115722B1B9C14C1C, veh); Notify("~g~Sayaraka chak krayawa!"); }
-                    else if (selIdx == 2) { AddMoney(-500); invoke<void>(0x4F1D4BE3A7F24601, veh, rand() % 150, rand() % 150); Notify("~b~Rangi sayara gordra!"); }
-                    menuState = 0;
-                }
-            }
-
-            float mx = 0.5f, my = 0.22f, mw = (menuState == 5 || menuState == 6) ? 0.58f : 0.44f, mh = 0.058f;
-            DrawRect(mx, my, mw, mh, 180, 0, 0, 240);
-            DrawTextUI(title.c_str(), mx, my - 0.015f, 0.42f, 255, 255, 255, true);
-            for (int i = 0; i < (int)items.size(); i++) {
-                float iy = my + ((i + 1) * mh);
-                if (i == selIdx) DrawRect(mx, iy, mw, mh, 0, 125, 225, 240);
-                else DrawRect(mx, iy, mw, mh, 25, 25, 25, 215);
-                DrawTextUI(items[i].c_str(), mx, iy - 0.015f, 0.4f, 255, 255, 255, true);
-            }
-        }
-        scriptWait(0);
-    }
+if (selIdx == 0) { invoke(0x262B14F48D29DE80, ped, 11, 55, 0, 0); invoke(0x262B14F48D29DE80, ped, 4, 35, 0, 0); Notify("~b~Jli Polist poshi!"); }
+else if (selIdx == 1) { invoke(0x262B14F48D29DE80, ped, 11, 53, 0, 0); invoke(0x262B14F48D29DE80, ped, 4, 33, 0, 0); Notify("~b~Jli SWAT poshi!"); }
+else { menuState = 0; float bx = 441.2f, by = -981.9f, bz = 30.6f; int b = invoke(0x5A039BB0BCA604B6, (UINT64)&bx, (UINT64)&by, (UINT64)&bz); invoke(0x03D7FB09E75D6B7E, b, 3); invoke(0x4F7D8A9BFB0B43E9, b, 1); Notify("~b~Shweni Police Station la map dyarikra!"); }
 }
-
+else if (menuState == 3) {
+if (selIdx == 0) { invoke(0x262B14F48D29DE80, ped, 11, 14, 0, 0); invoke(0x262B14F48D29DE80, ped, 4, 7, 0, 0); Notify("~g~Jli Gang Sawzt poshi!"); }
+else if (selIdx == 1) { invoke(0x262B14F48D29DE80, ped, 11, 14, 2, 0); invoke(0x262B14F48D29DE80, ped, 4, 7, 2, 0); Notify("~p~Jli Gang Mort poshi!"); }
+else { menuState = 0; float bx = 85.4f, by = -1959.5f, bz = 20.7f; int b = invoke(0x5A039BB0BCA604B6, (UINT64)&bx, (UINT64)&by, (UINT64)&bz); invoke(0x03D7FB09E75D6B7E, b, 2); invoke(0x4F7D8A9BFB0B43E9, b, 1); Notify("~g~Shweni Gang Base la map dyarikra!"); }
+}
+else if (menuState == 4) {
+int target = (cuffedPed != 0 && invoke(0x7239B21A38F536BA, cuffedPed)) ? cuffedPed : GetClosestPedNear(pPos, 3.5f, ped);
+if (target == 0) Notify("~r~Hich kasek la nzikt niya!");
+else {
+if (selIdx == 0) { isCuffed = !isCuffed; cuffedPed = isCuffed ? target : 0; invoke(0xE1EF3C1216AFF2CD, target); invoke(0x8B3B71C80A29A4BB, target, isCuffed); Notify(isCuffed ? "~y~Kalapcha kra!" : "~g~Kalapcha krayawa!"); }
+else if (selIdx == 1) { AddMoney(950); Notify("~g~Robbery: $950 dola wargrt!"); }
+else if (selIdx == 2) {
+int veh = invoke(0xF75CD622806185DA, (UINT64)&pPos.x, (UINT64)&pPos.y, (UINT64)&pPos.z, 6.0f, 0, 70);
+if (veh != 0) { invoke(0xF75B0D629E1C063D, target, veh, 2); Notify("~b~Xraya naw sayara."); }
+else Notify("~r~Sayara la nzikt niya!");
+}
+else if (selIdx == 3) {
+if (invoke(0x997ABD671D25CA0B, target, 0)) {
+int veh = invoke(0x9A9112A0FE9A4713, target, 0);
+invoke(0xD3DBCE61A490BE02, target, veh, 0);
+Notify("~y~Henraya darawa la sayara.");
+}
+}
+}
+menuState = 0;
+}
+else if (menuState == 5) {
+const char* pCars[6] = { "police", "police2", "police3", "police4", "policeb", "riot" };
+SpawnCar(pCars[selIdx], 452.1f, -1013.5f, 28.4f); fuel = 100.0f; menuState = 0;
+}
+else if (menuState == 6) {
+const char* dCars[6] = { "t20", "zentorno", "kuruma", "sultanrs", "dominator", "bati" };
+int prices[6] = { 80000, 65000, 45000, 35000, 20000, 12000 };
+AddMoney(-prices[selIdx]); SpawnCar(dCars[selIdx], -43.8f, -1093.0f, 26.4f); fuel = 100.0f; Notify("~g~Sayaraka krra!"); menuState = 0;
+}
+else if (menuState == 7) {
+int veh = invoke(0x9A9112A0FE9A4713, ped, 0);
+if (selIdx == 0) { fuel = 100.0f; AddMoney(-100); invoke(0x2497C4717C8B881E, veh, 1, 1, 0); Notify("~g~Banzin prkrayawa!"); }
+else if (selIdx == 1) { AddMoney(-250); invoke(0x115722B1B9C14C1C, veh); Notify("~g~Sayaraka chak krayawa!"); }
+else if (selIdx == 2) { AddMoney(-500); invoke(0x4F1D4BE3A7F24601, veh, rand() % 150, rand() % 150); Notify("~b~Rangi sayara gordra!"); }
+menuState = 0;
+}
+}
+float mx = 0.5f, my = 0.22f, mw = (menuState == 5 || menuState == 6) ? 0.58f : 0.44f, mh = 0.058f;
+DrawRect(mx, my, mw, mh, 180, 0, 0, 240);
+DrawTextUI(title.c_str(), mx, my - 0.015f, 0.42f, 255, 255, 255, true);
+for (int i = 0; i < (int)items.size(); i++) {
+float iy = my + ((i + 1) * mh);
+if (i == selIdx) DrawRect(mx, iy, mw, mh, 0, 125, 225, 240);
+else DrawRect(mx, iy, mw, mh, 25, 25, 25, 215);
+DrawTextUI(items[i].c_str(), mx, iy - 0.015f, 0.4f, 255, 255, 255, true);
+}
+}
+scriptWait(0);
+}
+}
 BOOL APIENTRY DllMain(HMODULE hInstance, DWORD reason, LPVOID lpReserved) {
-    if (reason == DLL_PROCESS_ATTACH) scriptRegister(hInstance, ScriptMain);
-    else if (reason == DLL_PROCESS_DETACH) scriptUnregister(hInstance);
-    return TRUE;
+if (reason == DLL_PROCESS_ATTACH) scriptRegister(hInstance, ScriptMain);
+else if (reason == DLL_PROCESS_DETACH) scriptUnregister(hInstance);
+return TRUE;
 }
