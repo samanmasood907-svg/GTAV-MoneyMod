@@ -2,8 +2,6 @@
 #include <cstdio>
 
 typedef unsigned long long UINT64;
-typedef unsigned int DWORD;
-typedef int BOOL;
 typedef int Entity;
 typedef int Ped;
 typedef int Vehicle;
