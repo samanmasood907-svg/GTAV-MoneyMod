@@ -1,348 +1,425 @@
 #include <windows.h>
 #include <vector>
 #include <string>
-#include <cmath>
 #include <cstdio>
-#include <type_traits>
+#include <cmath>
+#include <fstream>
 
-extern "C" __declspec(dllimport) void scriptRegister(HMODULE module, void(*LP_SCRIPT_MAIN)());
-extern "C" __declspec(dllimport) void scriptUnregister(HMODULE module);
-extern "C" __declspec(dllimport) void scriptWait(DWORD time);
-extern "C" __declspec(dllimport) void nativeInit(UINT64 hash);
-extern "C" __declspec(dllimport) void nativePush64(UINT64 val);
-extern "C" __declspec(dllimport) PUINT64 nativeCall();
+typedef unsigned long long UINT64;
+typedef unsigned int Hash;
+typedef int Entity;
+typedef int Ped;
+typedef int Vehicle;
+typedef int Blip;
 
-template <typename T>
-T invoke(UINT64 hash) {
-    nativeInit(hash);
-    if constexpr (std::is_void<T>::value) { nativeCall(); }
-    else { return *reinterpret_cast<T*>(nativeCall()); }
+extern "C" {
+    __declspec(dllimport) void scriptRegister(HMODULE module, void(*LP_SCRIPT_MAIN)());
+    __declspec(dllimport) void scriptUnregister(HMODULE module);
+    __declspec(dllimport) void scriptWait(DWORD time);
+    __declspec(dllimport) void nativeInit(UINT64 hash);
+    __declspec(dllimport) void nativePush64(UINT64 val);
+    __declspec(dllimport) PUINT64 nativeCall();
 }
 
-template <typename T, typename P1>
-T invoke(UINT64 hash, P1 p1) {
-    nativeInit(hash); nativePush64(*(UINT64*)&p1);
-    if constexpr (std::is_void<T>::value) { nativeCall(); }
-    else { return *reinterpret_cast<T*>(nativeCall()); }
+template <typename T> inline void pushArg(T val) { UINT64 v = 0; *(T*)&v = val; nativePush64(v); }
+template <typename R, typename... Args> inline R invoke(UINT64 hash, Args... args) {
+    nativeInit(hash); int d[] = { 0, ((void)pushArg(args), 0)... }; (void)d; return *(R*)nativeCall();
 }
-
-template <typename T, typename P1, typename P2>
-T invoke(UINT64 hash, P1 p1, P2 p2) {
-    nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2);
-    if constexpr (std::is_void<T>::value) { nativeCall(); }
-    else { return *reinterpret_cast<T*>(nativeCall()); }
-}
-
-template <typename T, typename P1, typename P2, typename P3>
-T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3) {
-    nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); nativePush64(*(UINT64*)&p3);
-    if constexpr (std::is_void<T>::value) { nativeCall(); }
-    else { return *reinterpret_cast<T*>(nativeCall()); }
-}
-
-template <typename T, typename P1, typename P2, typename P3, typename P4>
-T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3, P4 p4) {
-    nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); nativePush64(*(UINT64*)&p3); nativePush64(*(UINT64*)&p4);
-    if constexpr (std::is_void<T>::value) { nativeCall(); }
-    else { return *reinterpret_cast<T*>(nativeCall()); }
-}
-
-template <typename T, typename P1, typename P2, typename P3, typename P4, typename P5>
-T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3, P4 p4, P5 p5) {
-    nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); nativePush64(*(UINT64*)&p3); nativePush64(*(UINT64*)&p4); nativePush64(*(UINT64*)&p5);
-    if constexpr (std::is_void<T>::value) { nativeCall(); }
-    else { return *reinterpret_cast<T*>(nativeCall()); }
-}
-
-template <typename T, typename P1, typename P2, typename P3, typename P4, typename P5, typename P6>
-T invoke(UINT64 hash, P1 p1, P2 p2, P3 p3, P4 p4, P5 p5, P6 p6) {
-    nativeInit(hash); nativePush64(*(UINT64*)&p1); nativePush64(*(UINT64*)&p2); nativePush64(*(UINT64*)&p3); nativePush64(*(UINT64*)&p4); nativePush64(*(UINT64*)&p5); nativePush64(*(UINT64*)&p6);
-    if constexpr (std::is_void<T>::value) { nativeCall(); }
-    else { return *reinterpret_cast<T*>(nativeCall()); }
+template <typename... Args> inline void invokeVoid(UINT64 hash, Args... args) {
+    nativeInit(hash); int d[] = { 0, ((void)pushArg(args), 0)... }; (void)d; nativeCall();
 }
 
 struct Vector3 { float x, y, z; };
-float GetDist(Vector3 a, Vector3 b) { return sqrtf((a.x - b.x)*(a.x - b.x) + (a.y - b.y)*(a.y - b.y) + (a.z - b.z)*(a.z - b.z)); }
-int PlayerPed() { return invoke<int>(0xD80958FC74E988A6); }
+struct CarItem { std::string name; std::string model; int price; };
+enum Team { TEAM_NONE = 0, TEAM_POLICE = 1, TEAM_GANG = 2, TEAM_CIVILIAN = 3 };
+enum MenuState { MENU_NONE = 0, MENU_TEAM_SELECT, MENU_ACTION_R, MENU_POLICE_GARAGE, MENU_CLOTHING, MENU_POLICE_WEAPONS, MENU_CAR_DEALER, MENU_CUSTOM_REPAIR };
 
-Vector3 GetCoords(int ent) {
-    nativeInit(0x3FEF770D40960D5A); nativePush64(ent); nativePush64(1);
-    PUINT64 res = nativeCall();
-    return { *(float*)&res[0], *(float*)&res[2], *(float*)&res[4] };
+Team currentTeam = TEAM_NONE; bool teamSelected = false;
+MenuState activeMenu = MENU_TEAM_SELECT; int menuIndex = 0;
+Ped cuffedPed = 0; bool isPedCuffed = false;
+float currentFuel = 100.0f; int playerMoney = 500000;
+Vehicle previewVeh = 0; int lastPreviewIndex = -1;
+int navDelay = 0; int savedOutfit = 0; int saveTimer = 0;
+
+Vector3 policeStationPos = { 425.1f, -979.5f, 30.7f };
+Vector3 policeGaragePos  = { 452.0f, -1018.0f, 28.4f };
+Vector3 policeShopPos    = { 441.2f, -981.9f, 30.6f };
+Vector3 policeWeaponPos  = { 444.5f, -981.9f, 30.6f };
+Vector3 gangBasePos      = { 105.0f, -1940.0f, 20.8f };
+Vector3 gangShopPos      = { 75.4f, -1392.8f, 29.3f };
+Vector3 carDealerPos     = { -45.0f, -1098.0f, 26.4f };
+Vector3 gasStationPos    = { -70.0f, -1761.0f, 29.5f };
+Vector3 repairCustomPos  = { -338.0f, -136.0f, 39.0f };
+
+std::vector<CarItem> policeCars = { {"Police Cruiser","police",0}, {"Police Buffalo","police2",0}, {"Interceptor","police3",0}, {"Sheriff","sheriff",0}, {"SWAT Riot","riot",0}, {"Police Bike","policeb",0} };
+std::vector<CarItem> dealerCars = { {"Zentorno","zentorno",150000}, {"Adder","adder",200000}, {"Kuruma","kuruma",85000}, {"Sultan RS","sultanrs",95000}, {"G-Class","dubsta2",120000}, {"Turismo R","turismor",180000} };
+Ped PLAYER_PED_ID() { return invoke<Ped>(0xD80958FC74E988A6); }
+Vector3 GET_ENTITY_COORDS(Entity e, bool alive) { return invoke<Vector3>(0x3FEF770D40960D5A, e, alive); }
+void SET_ENTITY_COORDS(Entity e, float x, float y, float z, bool xA, bool yA, bool zA, bool clear) { invokeVoid(0x06843DA7060A026B, e, x, y, z, xA, yA, zA, clear); }
+bool DOES_ENTITY_EXIST(Entity e) { return invoke<bool>(0x7239B21A38F536BA, e); }
+float GET_ENTITY_SPEED(Entity e) { return invoke<float>(0xD5037BA82E12416F, e); }
+bool IS_PED_IN_ANY_VEHICLE(Ped p, bool atGetIn) { return invoke<bool>(0x997ABD671D25CA0B, p, atGetIn); }
+Vehicle GET_VEHICLE_PED_IS_IN(Ped p, bool last) { return invoke<Vehicle>(0x9A9112A0FE9A4713, p, last); }
+void SET_PED_INTO_VEHICLE(Ped p, Vehicle v, int seat) { invokeVoid(0xF75B0D629E1C063D, p, v, seat); }
+void SET_PED_COMPONENT_VARIATION(Ped p, int comp, int draw, int tex, int pal) { invokeVoid(0x262B14F48D29DE80, p, comp, draw, tex, pal); }
+bool IS_CONTROL_JUST_PRESSED(int pad, int ctrl) { return invoke<bool>(0x580417101DDB492F, pad, ctrl); }
+void DRAW_RECT(float x, float y, float w, float h, int r, int g, int b, int a) { invokeVoid(0x3A618A217E5154F0, x, y, w, h, r, g, b, a, false); }
+void DRAW_MARKER(int type, float x, float y, float z, float dx, float dy, float dz, float rx, float ry, float rz, float sx, float sy, float sz, int r, int g, int b, int a, bool bob, bool face, int p19, bool rot, const char* dict, const char* name, bool drawOnEnts) {
+    invokeVoid(0x28477EC23D892089, type, x, y, z, dx, dy, dz, rx, ry, rz, sx, sy, sz, r, g, b, a, bob, face, p19, rot, dict, name, drawOnEnts);
+}
+void SET_NEW_WAYPOINT(float x, float y) { invokeVoid(0xFE43368D2AA4F2FC, x, y); }
+void REMOVE_ALL_PED_WEAPONS(Ped p) { invokeVoid(0xF25DF915FA38C5F3, p, true); }
+void GIVE_WEAPON_TO_PED(Ped p, const char* weaponName, int ammo) {
+    Hash wHash = invoke<Hash>(0xD24D37CC275948CC, weaponName);
+    invokeVoid(0xBF0FD6E56C964FCB, p, wHash, ammo, false, true);
 }
 
-void SetCoords(int ent, float x, float y, float z) {
-    nativeInit(0x06843DA7060A026B); nativePush64(ent);
-    nativePush64(*(UINT64*)&x); nativePush64(*(UINT64*)&y); nativePush64(*(UINT64*)&z);
-    nativePush64(0); nativePush64(0); nativePush64(0); nativePush64(1);
-    nativeCall();
+bool IsConfirmPressed() { return IS_CONTROL_JUST_PRESSED(0, 18) || IS_CONTROL_JUST_PRESSED(0, 201) || (GetAsyncKeyState('A') & 1) || (GetAsyncKeyState(VK_RETURN) & 1); }
+bool IsClosePressed()   { return IS_CONTROL_JUST_PRESSED(0, 22) || IS_CONTROL_JUST_PRESSED(0, 177) || (GetAsyncKeyState('X') & 1) || (GetAsyncKeyState(VK_BACK) & 1); }
+bool IsMenuRPressed()   { return IS_CONTROL_JUST_PRESSED(0, 44) || IS_CONTROL_JUST_PRESSED(0, 45) || (GetAsyncKeyState('R') & 1); }
+
+void ShowNotification(const char* text) {
+    invokeVoid(0x202709F4C58A0424, "STRING"); invokeVoid(0x6C188BE134E074AA, text); invokeVoid(0x2ED7843F8F801023, false, false);
 }
 
-void DrawRect(float x, float y, float w, float h, int r, int g, int b, int a) {
-    nativeInit(0x3A618A217E5154F0);
-    nativePush64(*(UINT64*)&x); nativePush64(*(UINT64*)&y);
-    nativePush64(*(UINT64*)&w); nativePush64(*(UINT64*)&h);
-    nativePush64(r); nativePush64(g); nativePush64(b); nativePush64(a);
-    nativeCall();
+void DrawText2D(const char* text, float x, float y, float scale, int r, int g, int b, int a, bool center = false) {
+    invokeVoid(0x66E0276CC5F6B9DA, 4); invokeVoid(0x038C1F517D7FDCF8, 0); invokeVoid(0x07C837F9A01C34C9, scale, scale);
+    invokeVoid(0xBE6B23FFA53FB442, r, g, b, a); invokeVoid(0x1CA3E9EAC9D93E5E); invokeVoid(0x2513DFB0FB8400FE);
+    invokeVoid(0xC02F4DBFB51D988B, center); invokeVoid(0x25FBB336DF1804CB, "STRING");
+    invokeVoid(0x6C188BE134E074AA, text); invokeVoid(0xCD015E5BB0D96A57, x, y);
 }
 
-void DrawTextUI(const char* text, float x, float y, float scale, int r, int g, int b, bool center) {
-    invoke<void>(0x66E0276CC5F6B9DA, 0);
-    nativeInit(0x07C837F9A01C34C9); nativePush64(*(UINT64*)&scale); nativePush64(*(UINT64*)&scale); nativeCall();
-    invoke<void>(0xBE6B23FFA53FB442, r, g, b, 255);
-    invoke<void>(0xC02F4DBFB51D988B, center ? 1 : 0);
-    invoke<void>(0x25FBB336DF1804CB, "STRING");
-    invoke<void>(0x6C188BE134E074AA, text);
-    nativeInit(0xCD015E5BB0D96A57); nativePush64(*(UINT64*)&x); nativePush64(*(UINT64*)&y); nativeCall();
+void CreateMapBlip(Vector3 pos, int sprite, int color, const char* name) {
+    Blip blip = invoke<Blip>(0x5A039BB0BCA604B6, pos.x, pos.y, pos.z);
+    invokeVoid(0xDF735600A4696DAF, blip, sprite); invokeVoid(0x03D7FB09E75D6B7E, blip, color);
+    invokeVoid(0xBE8BE4FE60E27B72, blip, true); invokeVoid(0xF9113A30DE5C6670, "STRING");
+    invokeVoid(0x6C188BE134E074AA, name); invokeVoid(0xBC38B49BCB83BC9B, blip);
 }
 
-void DrawSubtitle(const char* text) {
-    invoke<void>(0xB87A37EEB7FAA67D, "STRING");
-    invoke<void>(0x6C188BE134E074AA, text);
-    invoke<void>(0x9D77056A530643F6, 100, 1);
+float GetDistance(Vector3 a, Vector3 b) {
+    float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+    return std::sqrt(dx*dx + dy*dy + dz*dz);
 }
 
-void Notify(const char* msg) {
-    invoke<void>(0x202709F4C58A0424, "STRING");
-    invoke<void>(0x6C188BE134E074AA, msg);
-    invoke<int>(0x2ED7843F8F801023, 0, 1);
-}
-void DrawMarker(float x, float y, float z, float scale, int r, int g, int b) {
-    float zero = 0.0f, h = 1.0f;
-    nativeInit(0x28477EC23D892089); nativePush64(1);
-    nativePush64(*(UINT64*)&x); nativePush64(*(UINT64*)&y); nativePush64(*(UINT64*)&z);
-    nativePush64(*(UINT64*)&zero); nativePush64(*(UINT64*)&zero); nativePush64(*(UINT64*)&zero);
-    nativePush64(*(UINT64*)&zero); nativePush64(*(UINT64*)&zero); nativePush64(*(UINT64*)&zero);
-    nativePush64(*(UINT64*)&scale); nativePush64(*(UINT64*)&scale); nativePush64(*(UINT64*)&h);
-    nativePush64(r); nativePush64(g); nativePush64(b); nativePush64(180);
-    nativePush64(0); nativePush64(0); nativePush64(2); nativePush64(0); nativePush64(0); nativePush64(0); nativePush64(0);
-    nativeCall();
-}
-
-UINT32 HashKey(const char* str) { return invoke<UINT32>(0xD24D37CC275948CC, str); }
-
-void AddMoney(int amount) {
-    UINT32 statHash = HashKey("SP0_TOTAL_CASH");
-    int currentCash = 0;
-    nativeInit(0x767FBC2AC802EF3D); nativePush64(statHash); nativePush64((UINT64)&currentCash); nativePush64(-1); nativeCall();
-    currentCash += amount;
-    if (currentCash < 0) currentCash = 0;
-    invoke<void>(0xB3271D7AB655B441, statHash, currentCash, 1);
-}
-
-void SpawnCar(const char* modelName, float x, float y, float z) {
-    UINT32 hash = HashKey(modelName);
-    invoke<void>(0x963D27A58DF860AC, hash);
-    int tries = 0;
-    while (!invoke<bool>(0x98A4EB5D89A0C952, hash) && tries < 60) { scriptWait(10); tries++; }
-    if (invoke<bool>(0x98A4EB5D89A0C952, hash)) {
-        float heading = invoke<float>(0xE83D4F9BA2A38914, PlayerPed());
-        nativeInit(0xAF35D0D2583051B0); nativePush64(hash);
-        nativePush64(*(UINT64*)&x); nativePush64(*(UINT64*)&y); nativePush64(*(UINT64*)&z);
-        nativePush64(*(UINT64*)&heading); nativePush64(1); nativePush64(0);
-        int veh = *(int*)nativeCall();
-        invoke<void>(0xF75B0D629E1C063D, PlayerPed(), veh, -1);
-        invoke<void>(0xE532F5D78798DAAB, hash);
+void SavePlayerData(Vector3 pos) {
+    std::ofstream file("KurdRPSave.txt");
+    if (file.is_open()) {
+        file << (int)currentTeam << " " << savedOutfit << " " << playerMoney << " " << pos.x << " " << pos.y << " " << pos.z;
+        file.close();
     }
 }
 
-int GetClosestPedNear(Vector3 pos, float radius, int ignorePed) {
-    int closest = 0; float minDist = radius; int handle = 0;
-    nativeInit(0xFB0129616833443C); nativePush64((UINT64)&handle);
-    int ped = *(int*)nativeCall();
-    if (ped != 0) {
-        do {
-            if (ped != ignorePed && invoke<bool>(0x7239B21A38F536BA, ped)) {
-                float d = GetDist(pos, GetCoords(ped));
-                if (d < minDist) { minDist = d; closest = ped; }
-            }
-            nativeInit(0xAB09B5484443BA9A); nativePush64(handle); nativePush64((UINT64)&ped);
-        } while (*(bool*)nativeCall());
-        invoke<void>(0x9615C2AD5AD23201, handle);
+bool LoadPlayerData(Ped playerPed) {
+    std::ifstream file("KurdRPSave.txt");
+    int t = 0; float x = 0, y = 0, z = 0;
+    if (file.is_open() && (file >> t >> savedOutfit >> playerMoney >> x >> y >> z)) {
+        file.close();
+        if (t >= 1 && t <= 3) {
+            currentTeam = (Team)t; teamSelected = true; activeMenu = MENU_NONE;
+            SET_ENTITY_COORDS(playerPed, x, y, z, false, false, false, true);
+            if (currentTeam == TEAM_POLICE) {
+                SET_PED_COMPONENT_VARIATION(playerPed, 11, (savedOutfit==0)?55:(savedOutfit==1?53:48), 0, 0);
+                SET_PED_COMPONENT_VARIATION(playerPed, 4, (savedOutfit==1)?33:35, 0, 0);
+            } else if (currentTeam == TEAM_GANG) {
+                SET_PED_COMPONENT_VARIATION(playerPed, 11, (savedOutfit==0)?14:(savedOutfit==1?29:7), 0, 0);
+                SET_PED_COMPONENT_VARIATION(playerPed, 4, (savedOutfit==0)?7:(savedOutfit==1?24:5), 0, 0);
+                GIVE_WEAPON_TO_PED(playerPed, "WEAPON_ASSAULTRIFLE", 250);
+                GIVE_WEAPON_TO_PED(playerPed, "WEAPON_MICROSMG", 200);
+                GIVE_WEAPON_TO_PED(playerPed, "WEAPON_PISTOL", 100);
+            } else { REMOVE_ALL_PED_WEAPONS(playerPed); }
+            return true;
+        }
+    }
+    return false;
+}
+void ClearPreviewVehicle() {
+    if (previewVeh != 0 && DOES_ENTITY_EXIST(previewVeh)) {
+        invokeVoid(0xEA386986E786A54F, &previewVeh);
+        previewVeh = 0; lastPreviewIndex = -1;
+    }
+}
+
+void UpdatePreviewVehicle(const char* modelName, Vector3 pos, float heading) {
+    Hash model = invoke<Hash>(0xD24D37CC275948CC, modelName);
+    if (invoke<bool>(0x35B9E0803292B641, model)) {
+        invokeVoid(0x963D27A58DF860AC, model);
+        while (!invoke<bool>(0x98A4EB5D89A0C952, model)) scriptWait(0);
+        ClearPreviewVehicle();
+        previewVeh = invoke<Vehicle>(0xAF35D0D2583051B0, model, pos.x, pos.y + 3.5f, pos.z, heading, false, false, false);
+        invokeVoid(0x428CA6DBD1094446, previewVeh, true);
+        invokeVoid(0x44A0870B7E92D7C0, previewVeh, 220, false);
+        invokeVoid(0xE532F5D78798DAAB, model);
+    }
+}
+
+void SpawnFinalVehicle(const char* modelName, Vector3 pos, float heading) {
+    ClearPreviewVehicle();
+    Hash model = invoke<Hash>(0xD24D37CC275948CC, modelName);
+    if (invoke<bool>(0x35B9E0803292B641, model)) {
+        invokeVoid(0x963D27A58DF860AC, model);
+        while (!invoke<bool>(0x98A4EB5D89A0C952, model)) scriptWait(0);
+        Vehicle veh = invoke<Vehicle>(0xAF35D0D2583051B0, model, pos.x, pos.y, pos.z, heading, true, false, false);
+        SET_PED_INTO_VEHICLE(PLAYER_PED_ID(), veh, -1);
+        invokeVoid(0xE532F5D78798DAAB, model);
+        currentFuel = 100.0f;
+    }
+}
+
+void HandleMenuNavigation(int maxItems) {
+    if (navDelay > 0) navDelay--;
+    float stickY = invoke<float>(0xEC3C9B8D5327B563, 0, 33);
+
+    if (IS_CONTROL_JUST_PRESSED(0, 172) || (GetAsyncKeyState('K') & 1) || (GetAsyncKeyState(VK_UP) & 1) || (stickY < -0.5f && navDelay == 0)) {
+        menuIndex = (menuIndex - 1 + maxItems) % maxItems;
+        navDelay = 12;
+    }
+    if (IS_CONTROL_JUST_PRESSED(0, 173) || (GetAsyncKeyState('P') & 1) || (GetAsyncKeyState(VK_DOWN) & 1) || (stickY > 0.5f && navDelay == 0)) {
+        menuIndex = (menuIndex + 1) % maxItems;
+        navDelay = 12;
+    }
+    if (IsClosePressed() && activeMenu != MENU_TEAM_SELECT) {
+        ClearPreviewVehicle(); activeMenu = MENU_NONE; menuIndex = 0;
+    }
+}
+
+void DrawMenuBox(const char* title, const std::vector<std::string>& items, bool large = false) {
+    float width = large ? 0.52f : 0.34f, x = large ? 0.50f : 0.22f, y = large ? 0.20f : 0.25f;
+    float itemHeight = large ? 0.052f : 0.045f, fontScale = large ? 0.46f : 0.40f;
+    DRAW_RECT(x, y, width, itemHeight + 0.01f, 180, 20, 20, 240);
+    DrawText2D(title, x, y - 0.018f, fontScale + 0.04f, 255, 255, 255, 255, true);
+    for (size_t i = 0; i < items.size(); i++) {
+        float itemY = y + ((i + 1) * itemHeight);
+        if ((int)i == menuIndex) {
+            DRAW_RECT(x, itemY, width, itemHeight, 255, 255, 255, 235);
+            DrawText2D(("> " + items[i] + " <").c_str(), x, itemY - 0.016f, fontScale, 0, 0, 0, 255, true);
+        } else {
+            DRAW_RECT(x, itemY, width, itemHeight, 15, 15, 20, 215);
+            DrawText2D(items[i].c_str(), x, itemY - 0.016f, fontScale, 255, 255, 255, 255, true);
+        }
+    }
+    float footerY = y + ((items.size() + 1) * itemHeight);
+    DRAW_RECT(x, footerY, width, 0.040f, 10, 10, 10, 240);
+    DrawText2D("[Stick / K / P] Jula | [A] Dagrtn | [X] Ladan", x, footerY - 0.014f, 0.34f, 255, 220, 50, 255, true);
+}
+Ped GetClosestPed(float radius) {
+    Ped playerPed = PLAYER_PED_ID(); Vector3 pPos = GET_ENTITY_COORDS(playerPed, true);
+    int peds[22]; peds[0] = 10;
+    int count = invoke<int>(0x23F8F5FC7E8C4A6B, playerPed, peds, -1);
+    Ped closest = 0; float minDist = radius;
+    for (int i = 0; i < count; i++) {
+        Ped target = peds[i * 2 + 2];
+        if (DOES_ENTITY_EXIST(target) && !invoke<bool>(0x3317DEDB88C95038, target, true)) {
+            float d = GetDistance(pPos, GET_ENTITY_COORDS(target, true));
+            if (d < minDist) { minDist = d; closest = target; }
+        }
     }
     return closest;
 }
 
-int playerRole = 0, menuState = 1, selIdx = 0, cuffedPed = 0;
-float fuel = 100.0f;
-bool isCuffed = false;
+void UpdateTeamAndShops(Ped playerPed, Vector3 pPos, bool& blipsCreated) {
+    if (!teamSelected) {
+        activeMenu = MENU_TEAM_SELECT;
+        std::vector<std::string> teams = {
+            "1. POLICE (Bnka w Jli Police)",
+            "2. GANG (Bnka w Jli Gang)",
+            "3. HAWLATI ASAYI (Be Chak / Civilian)"
+        };
+        HandleMenuNavigation(3);
+        DrawMenuBox("KAM ROLE HALDABZHERIT?", teams, true);
+        if (IsConfirmPressed()) {
+            teamSelected = true; activeMenu = MENU_NONE;
+            REMOVE_ALL_PED_WEAPONS(playerPed);
+            if (menuIndex == 0) {
+                currentTeam = TEAM_POLICE;
+                SET_ENTITY_COORDS(playerPed, policeShopPos.x, policeShopPos.y, policeShopPos.z, false, false, false, true);
+                ShowNotification("~b~To Police halbzhard! Jli police bposha.");
+            } else if (menuIndex == 1) {
+                currentTeam = TEAM_GANG;
+                SET_ENTITY_COORDS(playerPed, gangShopPos.x, gangShopPos.y, gangShopPos.z, false, false, false, true);
+                ShowNotification("~r~To Gang halbzhard! Jli gang bposha.");
+            } else {
+                currentTeam = TEAM_CIVILIAN;
+                ShowNotification("~g~To Hawlati Asayi halbzhard!");
+            }
+            SavePlayerData(GET_ENTITY_COORDS(playerPed, true));
+            menuIndex = 0;
+            if (!blipsCreated) {
+                CreateMapBlip(carDealerPos, 225, 2, "Peshangay Sayara"); CreateMapBlip(gasStationPos, 361, 1, "Benzinxana"); CreateMapBlip(repairCustomPos, 72, 5, "Chakkrdnawa w Custom");
+                if (currentTeam == TEAM_POLICE) { CreateMapBlip(policeStationPos, 60, 3, "Bnkay Police"); CreateMapBlip(policeShopPos, 73, 3, "Shopi Jli Police"); }
+                else if (currentTeam == TEAM_GANG) { CreateMapBlip(gangBasePos, 84, 1, "Bnkay Gang"); CreateMapBlip(gangShopPos, 73, 1, "Shopi Jli Gang"); }
+                blipsCreated = true;
+            }
+        }
+        return;
+    }
 
-Vector3 policeShop = { 454.6f, -1017.4f, 27.4f };
-Vector3 gangShop = { 106.5f, -1941.2f, 19.8f };
-Vector3 policeGarage = { 452.1f, -1018.5f, 27.4f };
-Vector3 carDealer = { -43.8f, -1098.2f, 25.4f };
-Vector3 gasStation = { 265.0f, -1261.0f, 28.2f };
+    if (currentTeam == TEAM_CIVILIAN) return;
 
-bool KeyJustPressed(int vKey) {
-    static bool keys[256] = { false };
-    bool down = (GetAsyncKeyState(vKey) & 0x8000) != 0;
-    if (down && !keys[vKey]) { keys[vKey] = true; return true; }
-    if (!down) keys[vKey] = false;
-    return false;
+    Vector3 myShop = (currentTeam == TEAM_POLICE) ? policeShopPos : gangShopPos;
+    DRAW_MARKER(1, myShop.x, myShop.y, myShop.z - 1.0f, 0, 0, 0, 0, 0, 0, 2.0f, 2.0f, 1.0f, (currentTeam == TEAM_POLICE)?0:255, 100, (currentTeam == TEAM_POLICE)?255:0, 160, false, true, 2, false, nullptr, nullptr, false);
+    if (GetDistance(pPos, myShop) < 1.6f && activeMenu == MENU_NONE) { activeMenu = MENU_CLOTHING; menuIndex = 0; }
+    if (activeMenu == MENU_CLOTHING) {
+        std::vector<std::string> clothes = (currentTeam == TEAM_POLICE) ? std::vector<std::string>{"Jli Rasmi LSPD", "Jli SWAT", "Jli Traffic"} : std::vector<std::string>{"Jli Gang (Green)", "Jli Mafia", "Jli Street Gang"};
+        HandleMenuNavigation(3); DrawMenuBox("SHOPPINGI JLUBARG", clothes);
+        if (IsConfirmPressed()) {
+            savedOutfit = menuIndex;
+            if (currentTeam == TEAM_POLICE) {
+                SET_PED_COMPONENT_VARIATION(playerPed, 11, (menuIndex==0)?55:(menuIndex==1?53:48), 0, 0); SET_PED_COMPONENT_VARIATION(playerPed, 4, (menuIndex==1)?33:35, 0, 0);
+                SET_NEW_WAYPOINT(policeStationPos.x, policeStationPos.y); ShowNotification("~b~Jli Police poshra! Baznay tanisht bo chak bakar bhena.");
+            } else {
+                SET_PED_COMPONENT_VARIATION(playerPed, 11, (menuIndex==0)?14:(menuIndex==1?29:7), 0, 0); SET_PED_COMPONENT_VARIATION(playerPed, 4, (menuIndex==0)?7:(menuIndex==1?24:5), 0, 0);
+                GIVE_WEAPON_TO_PED(playerPed, "WEAPON_ASSAULTRIFLE", 250);
+                GIVE_WEAPON_TO_PED(playerPed, "WEAPON_MICROSMG", 200);
+                GIVE_WEAPON_TO_PED(playerPed, "WEAPON_PISTOL", 100);
+                GIVE_WEAPON_TO_PED(playerPed, "WEAPON_KNIFE", 1);
+                SET_NEW_WAYPOINT(gangBasePos.x, gangBasePos.y); ShowNotification("~g~Jli Gang poshra w chaki gangt pedrawa!");
+            }
+            SavePlayerData(pPos);
+            activeMenu = MENU_NONE;
+        }
+    }
+
+    if (currentTeam == TEAM_POLICE) {
+        DRAW_MARKER(1, policeWeaponPos.x, policeWeaponPos.y, policeWeaponPos.z - 1.0f, 0, 0, 0, 0, 0, 0, 1.8f, 1.8f, 1.0f, 0, 180, 255, 180, false, true, 2, false, nullptr, nullptr, false);
+        if (GetDistance(pPos, policeWeaponPos) < 1.5f && activeMenu == MENU_NONE) { activeMenu = MENU_POLICE_WEAPONS; menuIndex = 0; }
+        if (activeMenu == MENU_POLICE_WEAPONS) {
+            std::vector<std::string> wOpts = { "Hamw Chakakani Police (Full Kit)", "Carbine Rifle (M4)", "Pump Shotgun", "Tazer & Nightstick" };
+            HandleMenuNavigation(4); DrawMenuBox("CHAKAKANI POLICE (ARMORY)", wOpts);
+            if (IsConfirmPressed()) {
+                if (menuIndex == 0) {
+                    GIVE_WEAPON_TO_PED(playerPed, "WEAPON_CARBINERIFLE", 300); GIVE_WEAPON_TO_PED(playerPed, "WEAPON_PUMPSHOTGUN", 100);
+                    GIVE_WEAPON_TO_PED(playerPed, "WEAPON_COMBATPISTOL", 150); GIVE_WEAPON_TO_PED(playerPed, "WEAPON_STUNGUN", 1);
+                    GIVE_WEAPON_TO_PED(playerPed, "WEAPON_NIGHTSTICK", 1); ShowNotification("~b~Hamw chakeki policet wargrt!");
+                } else if (menuIndex == 1) GIVE_WEAPON_TO_PED(playerPed, "WEAPON_CARBINERIFLE", 300);
+                else if (menuIndex == 2) GIVE_WEAPON_TO_PED(playerPed, "WEAPON_PUMPSHOTGUN", 100);
+                else if (menuIndex == 3) { GIVE_WEAPON_TO_PED(playerPed, "WEAPON_STUNGUN", 1); GIVE_WEAPON_TO_PED(playerPed, "WEAPON_NIGHTSTICK", 1); }
+                activeMenu = MENU_NONE;
+            }
+        }
+    }
+
+    if (IsMenuRPressed() && activeMenu == MENU_NONE) { activeMenu = MENU_ACTION_R; menuIndex = 0; }
+    if (activeMenu == MENU_ACTION_R) {
+        std::vector<std::string> rOpts = { "ROBBERY (Dzi krdn)", "Handcuff (Kalapcha)", "Put to car (Naw sayara)", "Take out of car (Darawa)" };
+        HandleMenuNavigation(4); DrawMenuBox((currentTeam == TEAM_POLICE) ? "LISTI POLICE (R)" : "LISTI GANG (R)", rOpts);
+        if (IsConfirmPressed()) {
+            Ped target = isPedCuffed ? cuffedPed : GetClosestPed(3.5f);
+            if (target != 0 && DOES_ENTITY_EXIST(target)) {
+                if (menuIndex == 0) { playerMoney += 5000; SavePlayerData(pPos); ShowNotification("~g~Robbery sarkawtw bw! +$5,000"); }
+                else if (menuIndex == 1) {
+                    isPedCuffed = !isPedCuffed; cuffedPed = isPedCuffed ? target : 0; invokeVoid(0xDF1AF8B5D56542FA, target, isPedCuffed);
+                    if (isPedCuffed) { invokeVoid(0xF2EAB31979A7F910, target, -1, playerPed, -1, false); ShowNotification("~g~Kalapcha kra!"); }
+                    else { invokeVoid(0xAAA34F8A7CB32098, target); ShowNotification("~y~Kalapchaka krayawa."); }
+                } else if (menuIndex == 2) {
+                    Vehicle nearVeh = invoke<Vehicle>(0xF73EB622C4F1689B, pPos.x, pPos.y, pPos.z, 6.0f, 0, 70);
+                    if (DOES_ENTITY_EXIST(nearVeh)) { SET_PED_INTO_VEHICLE(target, nearVeh, 2); ShowNotification("~g~Xraya naw sayaraka!"); }
+                } else if (menuIndex == 3 && IS_PED_IN_ANY_VEHICLE(target, false)) { invokeVoid(0xD3DBCE61A490BE02, target, 0, 0); ShowNotification("~y~Henraya darawa!"); }
+            } else ShowNotification("~r~Hich kasik la nzikt niya!");
+            activeMenu = MENU_NONE;
+        }
+    }
+}
+void UpdateVehiclesAndGauge(Ped playerPed, Vector3 pPos) {
+    if (currentTeam == TEAM_POLICE) {
+        DRAW_MARKER(1, policeGaragePos.x, policeGaragePos.y, policeGaragePos.z - 1.0f, 0, 0, 0, 0, 0, 0, 3.8f, 3.8f, 1.2f, 255, 0, 0, 180, false, true, 2, false, nullptr, nullptr, false);
+        if (GetDistance(pPos, policeGaragePos) < 2.8f && activeMenu == MENU_NONE) { activeMenu = MENU_POLICE_GARAGE; menuIndex = 0; lastPreviewIndex = -1; }
+    }
+    if (activeMenu == MENU_POLICE_GARAGE) {
+        if (menuIndex != lastPreviewIndex) { UpdatePreviewVehicle(policeCars[menuIndex].model.c_str(), policeGaragePos, 90.0f); lastPreviewIndex = menuIndex; }
+        std::vector<std::string> names; for (const auto& c : policeCars) names.push_back(c.name);
+        HandleMenuNavigation((int)names.size()); DrawMenuBox("GARAGE SAYARAKANI POLICE", names, true);
+        if (IsConfirmPressed()) { SpawnFinalVehicle(policeCars[menuIndex].model.c_str(), policeGaragePos, 90.0f); activeMenu = MENU_NONE; }
+    }
+
+    DRAW_MARKER(1, carDealerPos.x, carDealerPos.y, carDealerPos.z - 1.0f, 0, 0, 0, 0, 0, 0, 3.5f, 3.5f, 1.2f, 0, 255, 0, 160, false, true, 2, false, nullptr, nullptr, false);
+    if (GetDistance(pPos, carDealerPos) < 2.5f && activeMenu == MENU_NONE) { activeMenu = MENU_CAR_DEALER; menuIndex = 0; lastPreviewIndex = -1; }
+    if (activeMenu == MENU_CAR_DEALER) {
+        if (menuIndex < (int)dealerCars.size() && menuIndex != lastPreviewIndex) { UpdatePreviewVehicle(dealerCars[menuIndex].model.c_str(), carDealerPos, 160.0f); lastPreviewIndex = menuIndex; }
+        else if (menuIndex >= (int)dealerCars.size()) ClearPreviewVehicle();
+        std::vector<std::string> list; for (const auto& c : dealerCars) list.push_back(c.name + " [$" + std::to_string(c.price) + "]");
+        list.push_back(">> FROSHTNI SAYARA (+$50,000) <<");
+        HandleMenuNavigation((int)list.size()); char tBuf[64]; std::sprintf(tBuf, "PESHANGAY SAYARA ($%d)", playerMoney); DrawMenuBox(tBuf, list, true);
+        if (IsConfirmPressed()) {
+            if (menuIndex < (int)dealerCars.size() && playerMoney >= dealerCars[menuIndex].price) { playerMoney -= dealerCars[menuIndex].price; SpawnFinalVehicle(dealerCars[menuIndex].model.c_str(), carDealerPos, 160.0f); SavePlayerData(pPos); }
+            else if (menuIndex >= (int)dealerCars.size() && IS_PED_IN_ANY_VEHICLE(playerPed, false)) { Vehicle v = GET_VEHICLE_PED_IS_IN(playerPed, false); invokeVoid(0xEA386986E786A54F, &v); playerMoney += 50000; SavePlayerData(pPos); }
+            ClearPreviewVehicle(); activeMenu = MENU_NONE;
+        }
+    }
+
+    DRAW_MARKER(1, gasStationPos.x, gasStationPos.y, gasStationPos.z - 1.0f, 0, 0, 0, 0, 0, 0, 4.0f, 4.0f, 1.0f, 255, 165, 0, 160, false, true, 2, false, nullptr, nullptr, false);
+    if (GetDistance(pPos, gasStationPos) < 3.5f && IS_PED_IN_ANY_VEHICLE(playerPed, false)) {
+        DrawText2D("Press [A] to Refuel ($50)", 0.5f, 0.80f, 0.45f, 255, 200, 0, 255, true);
+        if (IsConfirmPressed()) { currentFuel = 100.0f; playerMoney -= 50; invokeVoid(0x2497C4717C8B881E, GET_VEHICLE_PED_IS_IN(playerPed, false), true, true, false); ShowNotification("~g~Benzin pr krayawa!"); }
+    }
+
+    DRAW_MARKER(1, repairCustomPos.x, repairCustomPos.y, repairCustomPos.z - 1.0f, 0, 0, 0, 0, 0, 0, 4.0f, 4.0f, 1.0f, 0, 200, 255, 160, false, true, 2, false, nullptr, nullptr, false);
+    if (GetDistance(pPos, repairCustomPos) < 3.5f && IS_PED_IN_ANY_VEHICLE(playerPed, false) && activeMenu == MENU_NONE) { activeMenu = MENU_CUSTOM_REPAIR; menuIndex = 0; }
+    if (activeMenu == MENU_CUSTOM_REPAIR) {
+        std::vector<std::string> opts = { "Full Repair", "Rang: Rash", "Rang: Soor", "Full Turbo" };
+        HandleMenuNavigation(4); DrawMenuBox("CHAKKRDNAWA W CUSTOM", opts);
+        if (IsConfirmPressed()) {
+            Vehicle veh = GET_VEHICLE_PED_IS_IN(playerPed, false);
+            if (menuIndex == 0) { invokeVoid(0x115722B1B9C14C1C, veh); invokeVoid(0x953DA1E1B12C0491, veh); }
+            else if (menuIndex == 1) invokeVoid(0x4F1D4BE3A7F24601, veh, 12, 12);
+            else if (menuIndex == 2) invokeVoid(0x4F1D4BE3A7F24601, veh, 120, 120);
+            else if (menuIndex == 3) { invokeVoid(0x1F2AA07F00B3217A, veh, 0); invokeVoid(0x2A1F4F37F95BAD08, veh, 18, true); }
+            activeMenu = MENU_NONE;
+        }
+    }
+
+    if (IS_PED_IN_ANY_VEHICLE(playerPed, false)) {
+        Vehicle veh = GET_VEHICLE_PED_IS_IN(playerPed, false);
+        float speed = GET_ENTITY_SPEED(veh) * 3.6f;
+        float health = invoke<float>(0xC45D23BAF168AAB8, veh);
+        int dmg = (int)((1000.0f - (health < 0 ? 0 : health)) / 10.0f); if (dmg < 0) dmg = 0;
+        if (speed > 1.0f) { currentFuel -= (speed * 0.00012f); if (currentFuel <= 0.0f) { currentFuel = 0.0f; invokeVoid(0x2497C4717C8B881E, veh, false, true, true); } }
+        float gx = 0.88f, gy = 0.80f; DRAW_RECT(gx, gy, 0.13f, 0.19f, 10, 10, 15, 220);
+        char s1[32], s2[32], s3[32]; std::sprintf(s1, "%.0f KM/H", speed); std::sprintf(s2, "FUEL: %.0f%%", currentFuel); std::sprintf(s3, "DAMAGE: %d%%", dmg);
+        DrawText2D(s1, gx, gy - 0.070f, 0.48f, 255, 255, 255, 255, true);
+        DrawText2D(s2, gx, gy - 0.015f, 0.40f, (currentFuel < 20.0f)?255:50, (currentFuel < 20.0f)?50:255, 50, 255, true);
+        DrawText2D(s3, gx, gy + 0.035f, 0.40f, 255, (dmg > 50)?50:210, 50, 255, true);
+    }
 }
 
 void ScriptMain() {
-    scriptWait(1000);
-    AddMoney(100000);
-    int b1 = invoke<int>(0x5A039BB0BCA604B6, *(UINT64*)&carDealer.x, *(UINT64*)&carDealer.y, *(UINT64*)&carDealer.z);
-    invoke<void>(0xDF735600A4696DAF, b1, 225);
-    int b2 = invoke<int>(0x5A039BB0BCA604B6, *(UINT64*)&gasStation.x, *(UINT64*)&gasStation.y, *(UINT64*)&gasStation.z);
-    invoke<void>(0xDF735600A4696DAF, b2, 361);
+    bool blipsCreated = false;
+    bool saveChecked = false;
 
     while (true) {
-        int ped = PlayerPed();
-        Vector3 pPos = GetCoords(ped);
+        Ped playerPed = PLAYER_PED_ID();
+        Vector3 pPos = GET_ENTITY_COORDS(playerPed, true);
 
-        if (isCuffed && cuffedPed != 0 && invoke<bool>(0x7239B21A38F536BA, cuffedPed)) {
-            if (!invoke<bool>(0x997ABD671D25CA0B, cuffedPed, 0)) {
-                if (GetDist(pPos, GetCoords(cuffedPed)) > 2.2f) {
-                    float spd = 1.5f;
-                    nativeInit(0xD76B57B44F1E6F8B); nativePush64(cuffedPed);
-                    nativePush64(*(UINT64*)&pPos.x); nativePush64(*(UINT64*)&pPos.y); nativePush64(*(UINT64*)&pPos.z);
-                    nativePush64(*(UINT64*)&spd); nativePush64(-1); nativePush64(0); nativePush64(0);
-                    nativeCall();
-                }
+        if (!saveChecked) {
+            scriptWait(1500);
+            playerPed = PLAYER_PED_ID();
+            if (LoadPlayerData(playerPed)) {
+                ShowNotification("~g~Baxerbeitawa! Data w shwenakat garayawa.");
+                CreateMapBlip(carDealerPos, 225, 2, "Peshangay Sayara");
+                CreateMapBlip(gasStationPos, 361, 1, "Benzinxana");
+                CreateMapBlip(repairCustomPos, 72, 5, "Chakkrdnawa w Custom");
+                if (currentTeam == TEAM_POLICE) { CreateMapBlip(policeStationPos, 60, 3, "Bnkay Police"); CreateMapBlip(policeShopPos, 73, 3, "Shopi Jli Police"); }
+                else if (currentTeam == TEAM_GANG) { CreateMapBlip(gangBasePos, 84, 1, "Bnkay Gang"); CreateMapBlip(gangShopPos, 73, 1, "Shopi Jli Gang"); }
+                blipsCreated = true;
             }
+            saveChecked = true;
+            continue;
         }
 
-        DrawMarker(policeShop.x, policeShop.y, policeShop.z, 1.5f, 0, 100, 255);
-        DrawMarker(gangShop.x, gangShop.y, gangShop.z, 1.5f, 0, 220, 50);
-        DrawMarker(policeGarage.x, policeGarage.y, policeGarage.z, 2.5f, 255, 0, 0);
-        DrawMarker(carDealer.x, carDealer.y, carDealer.z, 2.5f, 255, 220, 0);
-        DrawMarker(gasStation.x, gasStation.y, gasStation.z, 3.0f, 255, 120, 0);
-
-        if (menuState == 0) {
-            if (GetDist(pPos, policeShop) < 1.6f) {
-                if (playerRole == 1) { DrawSubtitle("Dugmay ~y~A ~w~dagra bo Shoppingi Police"); if (KeyJustPressed('A')) { menuState = 2; selIdx = 0; } }
-                else DrawSubtitle("~r~Am Shoppinga tanya bo Police a!");
+        UpdateTeamAndShops(playerPed, pPos, blipsCreated);
+        if (teamSelected) {
+            UpdateVehiclesAndGauge(playerPed, pPos);
+            saveTimer++;
+            if (saveTimer >= 300) {
+                SavePlayerData(pPos);
+                saveTimer = 0;
             }
-            if (GetDist(pPos, gangShop) < 1.6f) {
-                if (playerRole == 2) { DrawSubtitle("Dugmay ~y~A ~w~dagra bo Shoppingi Gang"); if (KeyJustPressed('A')) { menuState = 3; selIdx = 0; } }
-                else DrawSubtitle("~r~Am Shoppinga tanya bo Gang a!");
-            }
-            if (GetDist(pPos, policeGarage) < 2.2f) {
-                if (playerRole == 1) { menuState = 5; selIdx = 0; }
-                else DrawSubtitle("~r~Am Garaga tanya bo Police a!");
-            }
-            if (GetDist(pPos, carDealer) < 2.2f) {
-                if (invoke<bool>(0x997ABD671D25CA0B, ped, 0)) {
-                    DrawSubtitle("Dugmay ~y~A ~w~dagra bo froshtni sayara ba $15,000");
-                    if (KeyJustPressed('A')) {
-                        int veh = invoke<int>(0x9A9112A0FE9A4713, ped, 0);
-                        invoke<void>(0xEA386986E786A54F, &veh);
-                        AddMoney(15000);
-                        Notify("~g~Sayaraka froshtra ba $15,000!");
-                    }
-                } else { menuState = 6; selIdx = 0; }
-            }
-            if (GetDist(pPos, gasStation) < 3.0f && invoke<bool>(0x997ABD671D25CA0B, ped, 0)) { menuState = 7; selIdx = 0; }
-            if (KeyJustPressed('R') && (playerRole == 1 || playerRole == 2)) { menuState = 4; selIdx = 0; }
         }
+        scriptWait(0);
+    }
+}
 
-        if (invoke<bool>(0x997ABD671D25CA0B, ped, 0)) {
-            int veh = invoke<int>(0x9A9112A0FE9A4713, ped, 0);
-            float speed = invoke<float>(0xD5037BA82E12416F, veh);
-            if (speed > 1.0f && fuel > 0.0f) fuel -= 0.004f;
-            if (fuel <= 0.0f) { fuel = 0.0f; invoke<void>(0x2497C4717C8B881E, veh, 0, 1, 1); DrawSubtitle("~r~Banzint namawa! Bro Banzinxana."); }
-
-            float cx = 0.88f, cy = 0.84f;
-            for (int a = 0; a < 360; a += 15) {
-                float rad = a * 3.14159f / 180.0f;
-                DrawRect(cx + cosf(rad) * 0.045f, cy + sinf(rad) * 0.08f, 0.012f, 0.022f, 20, 20, 20, 230);
-            }
-            DrawRect(cx, cy, 0.085f, 0.14f, 15, 15, 15, 210);
-            float health = invoke<float>(0xF271147EB7B40F12, veh) / 10.0f;
-            if (health < 0) health = 0;
-            char fTxt[32], hTxt[32];
-            sprintf_s(fTxt, "Fuel: %d%%", (int)fuel);
-            sprintf_s(hTxt, "Health: %d%%", (int)health);
-            DrawTextUI(fTxt, cx, cy - 0.03f, 0.35f, fuel > 25 ? 50 : 255, fuel > 25 ? 255 : 50, 50, true);
-            DrawTextUI(hTxt, cx, cy + 0.01f, 0.35f, 50, 200, 255, true);
-        }
-
-        if (menuState > 0) {
-            std::vector<std::string> items;
-            std::string title = "";
-            if (menuState == 1) { title = "HALBZHARDNI BASH (A: Select)"; items = { "Police (Polis)", "Gang (Chata)" }; }
-            else if (menuState == 2) { title = "POLICE SHOP (A: Select | X: Close)"; items = { "Jli Polisy Asayi", "Jli Hezi Taybat (SWAT)", "Tawaw - Bo Bankay Polis" }; }
-            else if (menuState == 3) { title = "GANG SHOP (A: Select | X: Close)"; items = { "Jli Gang Sawz (Grove)", "Jli Gang Mor (Ballas)", "Tawaw - Bo Bankay Gang" }; }
-            else if (menuState == 4) { title = (playerRole == 1) ? "LISTE POLICE (A: Select | X: Close)" : "LISTE GANG (A: Select | X: Close)"; items = { "^  Handcuff (Kalapcha / Grtn)", "Robbery (Dzi / Pshknin)", "Put to Car (Xstna naw sayara)", "v  Out of Car (Henana darawa)" }; }
-            else if (menuState == 5) { title = "POLICE GARAGE (A: Spawn | X: Close)"; items = { "[CAR] Police Cruiser", "[CAR] Police Buffalo", "[CAR] Police Interceptor", "[CAR] Unmarked Police", "[BIKE] Police Motorcycle", "[SWAT] Police Riot" }; }
-            else if (menuState == 6) { title = "CAR DEALERSHIP (A: Buy | X: Close)"; items = { "Progen T20 - $80,000", "Pegassi Zentorno - $65,000", "Karin Kuruma - $45,000", "Sultan RS - $35,000", "Dominator - $20,000", "Bati 801 Bike - $12,000" }; }
-            else if (menuState == 7) { title = "GAS & REPAIR (A: Select | X: Close)"; items = { "Prkrdni Banzin ($100)", "Chak krdnaway Sayara ($250)", "Custom Color ($500)" }; }
-
-            if (KeyJustPressed(VK_UP)) selIdx = (selIdx - 1 + (int)items.size()) % (int)items.size();
-            if (KeyJustPressed(VK_DOWN)) selIdx = (selIdx + 1) % (int)items.size();
-            if (KeyJustPressed('X') && menuState != 1) menuState = 0;
-
-            if (KeyJustPressed('A')) {
-                if (menuState == 1) {
-                    if (selIdx == 0) { playerRole = 1; SetCoords(ped, 454.6f, -1017.4f, 28.4f); menuState = 2; selIdx = 0; }
-                    else { playerRole = 2; SetCoords(ped, 106.5f, -1941.2f, 20.8f); menuState = 3; selIdx = 0; }
-                }
-                else if (menuState == 2) {
-if (selIdx == 0) { invoke(0x262B14F48D29DE80, ped, 11, 55, 0, 0); invoke(0x262B14F48D29DE80, ped, 4, 35, 0, 0); Notify("~b~Jli Polist poshi!"); }
-else if (selIdx == 1) { invoke(0x262B14F48D29DE80, ped, 11, 53, 0, 0); invoke(0x262B14F48D29DE80, ped, 4, 33, 0, 0); Notify("~b~Jli SWAT poshi!"); }
-else { menuState = 0; float bx = 441.2f, by = -981.9f, bz = 30.6f; int b = invoke(0x5A039BB0BCA604B6, (UINT64)&bx, (UINT64)&by, (UINT64)&bz); invoke(0x03D7FB09E75D6B7E, b, 3); invoke(0x4F7D8A9BFB0B43E9, b, 1); Notify("~b~Shweni Police Station la map dyarikra!"); }
-}
-else if (menuState == 3) {
-if (selIdx == 0) { invoke(0x262B14F48D29DE80, ped, 11, 14, 0, 0); invoke(0x262B14F48D29DE80, ped, 4, 7, 0, 0); Notify("~g~Jli Gang Sawzt poshi!"); }
-else if (selIdx == 1) { invoke(0x262B14F48D29DE80, ped, 11, 14, 2, 0); invoke(0x262B14F48D29DE80, ped, 4, 7, 2, 0); Notify("~p~Jli Gang Mort poshi!"); }
-else { menuState = 0; float bx = 85.4f, by = -1959.5f, bz = 20.7f; int b = invoke(0x5A039BB0BCA604B6, (UINT64)&bx, (UINT64)&by, (UINT64)&bz); invoke(0x03D7FB09E75D6B7E, b, 2); invoke(0x4F7D8A9BFB0B43E9, b, 1); Notify("~g~Shweni Gang Base la map dyarikra!"); }
-}
-else if (menuState == 4) {
-int target = (cuffedPed != 0 && invoke(0x7239B21A38F536BA, cuffedPed)) ? cuffedPed : GetClosestPedNear(pPos, 3.5f, ped);
-if (target == 0) Notify("~r~Hich kasek la nzikt niya!");
-else {
-if (selIdx == 0) { isCuffed = !isCuffed; cuffedPed = isCuffed ? target : 0; invoke(0xE1EF3C1216AFF2CD, target); invoke(0x8B3B71C80A29A4BB, target, isCuffed); Notify(isCuffed ? "~y~Kalapcha kra!" : "~g~Kalapcha krayawa!"); }
-else if (selIdx == 1) { AddMoney(950); Notify("~g~Robbery: $950 dola wargrt!"); }
-else if (selIdx == 2) {
-int veh = invoke(0xF75CD622806185DA, (UINT64)&pPos.x, (UINT64)&pPos.y, (UINT64)&pPos.z, 6.0f, 0, 70);
-if (veh != 0) { invoke(0xF75B0D629E1C063D, target, veh, 2); Notify("~b~Xraya naw sayara."); }
-else Notify("~r~Sayara la nzikt niya!");
-}
-else if (selIdx == 3) {
-if (invoke(0x997ABD671D25CA0B, target, 0)) {
-int veh = invoke(0x9A9112A0FE9A4713, target, 0);
-invoke(0xD3DBCE61A490BE02, target, veh, 0);
-Notify("~y~Henraya darawa la sayara.");
-}
-}
-}
-menuState = 0;
-}
-else if (menuState == 5) {
-const char* pCars[6] = { "police", "police2", "police3", "police4", "policeb", "riot" };
-SpawnCar(pCars[selIdx], 452.1f, -1013.5f, 28.4f); fuel = 100.0f; menuState = 0;
-}
-else if (menuState == 6) {
-const char* dCars[6] = { "t20", "zentorno", "kuruma", "sultanrs", "dominator", "bati" };
-int prices[6] = { 80000, 65000, 45000, 35000, 20000, 12000 };
-AddMoney(-prices[selIdx]); SpawnCar(dCars[selIdx], -43.8f, -1093.0f, 26.4f); fuel = 100.0f; Notify("~g~Sayaraka krra!"); menuState = 0;
-}
-else if (menuState == 7) {
-int veh = invoke(0x9A9112A0FE9A4713, ped, 0);
-if (selIdx == 0) { fuel = 100.0f; AddMoney(-100); invoke(0x2497C4717C8B881E, veh, 1, 1, 0); Notify("~g~Banzin prkrayawa!"); }
-else if (selIdx == 1) { AddMoney(-250); invoke(0x115722B1B9C14C1C, veh); Notify("~g~Sayaraka chak krayawa!"); }
-else if (selIdx == 2) { AddMoney(-500); invoke(0x4F1D4BE3A7F24601, veh, rand() % 150, rand() % 150); Notify("~b~Rangi sayara gordra!"); }
-menuState = 0;
-}
-}
-float mx = 0.5f, my = 0.22f, mw = (menuState == 5 || menuState == 6) ? 0.58f : 0.44f, mh = 0.058f;
-DrawRect(mx, my, mw, mh, 180, 0, 0, 240);
-DrawTextUI(title.c_str(), mx, my - 0.015f, 0.42f, 255, 255, 255, true);
-for (int i = 0; i < (int)items.size(); i++) {
-float iy = my + ((i + 1) * mh);
-if (i == selIdx) DrawRect(mx, iy, mw, mh, 0, 125, 225, 240);
-else DrawRect(mx, iy, mw, mh, 25, 25, 25, 215);
-DrawTextUI(items[i].c_str(), mx, iy - 0.015f, 0.4f, 255, 255, 255, true);
-}
-}
-scriptWait(0);
-}
-}
 BOOL APIENTRY DllMain(HMODULE hInstance, DWORD reason, LPVOID lpReserved) {
-if (reason == DLL_PROCESS_ATTACH) scriptRegister(hInstance, ScriptMain);
-else if (reason == DLL_PROCESS_DETACH) scriptUnregister(hInstance);
-return TRUE;
+    if (reason == DLL_PROCESS_ATTACH) scriptRegister(hInstance, ScriptMain);
+    else if (reason == DLL_PROCESS_DETACH) scriptUnregister(hInstance);
+    return TRUE;
 }
