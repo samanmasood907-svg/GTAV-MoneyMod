@@ -1,0 +1,28 @@
+name: Build KurdRoleSelector ASI
+
+on: [push]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Compile KurdRoleSelector.asi
+        shell: cmd
+        run: |
+          (
+          echo EXPORTS
+          echo   ScriptMain
+          ) > exports.def
+          cl /LD /EHsc /O2 KurdRoleSelector.cpp /I. /link /DEF:exports.def /OUT:KurdRoleSelector.asi user32.lib
+
+      - name: Upload ASI Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KurdRoleSelector-ASI
+          path: KurdRoleSelector.asi
