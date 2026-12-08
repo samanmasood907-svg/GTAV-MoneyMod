@@ -51,6 +51,7 @@ const UINT64 HASH_BEGIN_TEXT_COMMAND_DISPLAY_TEXT  = 0x25FBB336DF1804CB;
 const UINT64 HASH_ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME = 0x6C188BE134E074AA;
 const UINT64 HASH_END_TEXT_COMMAND_DISPLAY_TEXT    = 0xCD015E5BB0D96A57;
 const UINT64 HASH_IS_CONTROL_JUST_PRESSED          = 0x580417101DDB492F;
+const UINT64 HASH_DISABLE_CONTROL_ACTION           = 0xFE99B66D079CF6BC;
 const UINT64 HASH_GET_CLOSEST_OBJECT_OF_TYPE       = 0xE143FA2249364369;
 const UINT64 HASH_FREEZE_ENTITY_POSITION           = 0x428CA6DBD1094446;
 const UINT64 HASH_TASK_START_SCENARIO_AT_POSITION  = 0x142A02425FF02BD9;
@@ -158,7 +159,6 @@ void SetEntityHeading(int entity, float heading)
     nativePush64(FloatToUInt64(heading));
     nativeCall();
 }
-
 float GetDistance(float x1, float y1, float z1, float x2, float y2, float z2)
 {
     nativeInit(HASH_GET_DISTANCE_BETWEEN_COORDS);
@@ -189,6 +189,7 @@ void DrawRedMarker(float x, float y, float z)
     nativePush64(0); nativePush64(0); nativePush64(0);
     nativeCall();
 }
+
 void GiveWeapon(int ped, const char* weaponName, int ammo)
 {
     nativeInit(HASH_GIVE_WEAPON_TO_PED);
@@ -244,7 +245,6 @@ bool IsControlJustPressed(int control)
     nativePush64(control);
     return (*nativeCall()) != 0;
 }
-
 void ForceUnlockDoor(int doorHash, float x, float y, float z)
 {
     nativeInit(HASH_SET_STATE_OF_CLOSEST_DOOR_OF_TYPE);
@@ -310,13 +310,18 @@ int FindNearestChair(float px, float py, float pz, float* outX, float* outY, flo
         nativePush64(FloatToUInt64(px));
         nativePush64(FloatToUInt64(py));
         nativePush64(FloatToUInt64(pz));
-        nativePush64(FloatToUInt64(1.8f));
+        nativePush64(FloatToUInt64(1.4f));
         nativePush64(hash);
         nativePush64(0); nativePush64(0); nativePush64(1);
         int obj = (int)*nativeCall();
 
         if (obj != 0)
         {
+            nativeInit(HASH_FREEZE_ENTITY_POSITION);
+            nativePush64(obj);
+            nativePush64(1);
+            nativeCall();
+
             GetEntityCoords(obj, outX, outY, outZ);
             *outHeading = GetEntityHeading(obj);
             return obj;
@@ -336,6 +341,7 @@ void ScriptMain()
     bool armoryMenuOpen = false;
     int selectedItem = 0;
     bool isSitting = false;
+    int sitCooldown = 0;
 
     nativeInit(HASH_ON_ENTER_SP);
     nativeCall();
@@ -380,48 +386,58 @@ void ScriptMain()
         float px, py, pz;
         GetEntityCoords(player, &px, &py, &pz);
 
-        if (!isSitting)
+        if (sitCooldown > 0) sitCooldown--;
+
+        if (!armoryMenuOpen)
         {
-            float cx, cy, cz, cheading;
-            int chair = FindNearestChair(px, py, pz, &cx, &cy, &cz, &cheading);
-            if (chair != 0)
+            if (!isSitting && sitCooldown == 0)
             {
-                DrawRect(0.50f, 0.92f, 0.28f, 0.04f, 0, 0, 0, 160);
-                DrawText2D("Press [RB] to sit on chair", 0.39f, 0.905f, 0.38f, 255, 255, 255);
-
-                if (IsControlJustPressed(44))
+                float cx, cy, cz, cheading;
+                int chair = FindNearestChair(px, py, pz, &cx, &cy, &cz, &cheading);
+                if (chair != 0)
                 {
-                    float sitHeading = cheading + 180.0f;
-                    if (sitHeading >= 360.0f) sitHeading -= 360.0f;
+                    DrawRect(0.50f, 0.92f, 0.28f, 0.04f, 0, 0, 0, 160);
+                    DrawText2D("Press [RB] to sit on chair", 0.39f, 0.905f, 0.38f, 255, 255, 255);
 
-                    nativeInit(HASH_TASK_START_SCENARIO_AT_POSITION);
+                    if (IsControlJustPressed(44))
+                    {
+                        float sitHeading = cheading + 180.0f;
+                        if (sitHeading >= 360.0f) sitHeading -= 360.0f;
+
+                        nativeInit(HASH_CLEAR_PED_TASKS);
+                        nativePush64(player);
+                        nativeCall();
+
+                        nativeInit(HASH_TASK_START_SCENARIO_AT_POSITION);
+                        nativePush64(player);
+                        nativePush64((UINT64)"PROP_HUMAN_SEAT_CHAIR_MP_PLAYER");
+                        nativePush64(FloatToUInt64(cx));
+                        nativePush64(FloatToUInt64(cy));
+                        nativePush64(FloatToUInt64(cz + 0.45f));
+                        nativePush64(FloatToUInt64(sitHeading));
+                        nativePush64(0); nativePush64(0); nativePush64(1);
+                        nativeCall();
+                        isSitting = true;
+                        sitCooldown = 30;
+                    }
+                }
+            }
+            else if (isSitting)
+            {
+                DrawRect(0.50f, 0.92f, 0.30f, 0.04f, 0, 0, 0, 160);
+                DrawText2D("Press [Jump] to stand up", 0.39f, 0.905f, 0.38f, 255, 220, 50);
+
+                if (IsControlJustPressed(22))
+                {
+                    nativeInit(HASH_CLEAR_PED_TASKS);
                     nativePush64(player);
-                    nativePush64((UINT64)"PROP_HUMAN_SEAT_CHAIR_MP_PLAYER");
-                    nativePush64(FloatToUInt64(cx));
-                    nativePush64(FloatToUInt64(cy));
-                    nativePush64(FloatToUInt64(cz + 0.5f));
-                    nativePush64(FloatToUInt64(sitHeading));
-                    nativePush64(0); nativePush64(1); nativePush64(1);
                     nativeCall();
-                    isSitting = true;
+                    isSitting = false;
+                    sitCooldown = 40;
                 }
             }
         }
-        else
-        {
-            DrawRect(0.50f, 0.92f, 0.30f, 0.04f, 0, 0, 0, 160);
-            DrawText2D("Press [Jump] to stand up", 0.39f, 0.905f, 0.38f, 255, 220, 50);
-
-            if (IsControlJustPressed(22))
-            {
-                nativeInit(HASH_CLEAR_PED_TASKS);
-                nativePush64(player);
-                nativeCall();
-                isSitting = false;
-            }
-        }
-
-        if (GetDistance(px, py, pz, 445.0f, -985.0f, 30.6f) < 100.0f)
+        if (GetDistance(px, py, pz, 450.0f, -990.0f, 28.0f) < 100.0f)
         {
             if (!interiorLoaded)
             {
@@ -447,6 +463,21 @@ void ScriptMain()
                 SetEntityHeading(player, 90.0f);
             }
 
+            DrawRedMarker(453.5f, -984.8f, 29.7f);
+            if (GetDistance(px, py, pz, 453.5f, -984.8f, 30.6f) < 1.2f)
+            {
+                LoadInteriorAtCoords(460.0f, -995.0f, 24.9f);
+                SetEntityCoords(player, 463.8f, -993.0f, 24.9f);
+                SetEntityHeading(player, 180.0f);
+            }
+
+            DrawRedMarker(463.8f, -991.2f, 23.9f);
+            if (GetDistance(px, py, pz, 463.8f, -991.2f, 24.9f) < 1.2f)
+            {
+                SetEntityCoords(player, 451.5f, -984.8f, 30.6f);
+                SetEntityHeading(player, 90.0f);
+            }
+
             for (int i = 0; i < totalDoors; i++)
             {
                 int hash = GetHashKey(mrpdDoors[i].modelName);
@@ -463,10 +494,13 @@ void ScriptMain()
 
             if (armoryMenuOpen)
             {
+                nativeInit(HASH_DISABLE_CONTROL_ACTION); nativePush64(0); nativePush64(37); nativePush64(1); nativeCall();
+                nativeInit(HASH_DISABLE_CONTROL_ACTION); nativePush64(0); nativePush64(44); nativePush64(1); nativeCall();
+
                 DrawRect(0.22f, 0.35f, 0.36f, 0.42f, 15, 20, 35, 220);
                 DrawRect(0.22f, 0.16f, 0.36f, 0.05f, 200, 20, 20, 255);
                 DrawText2D("LSPD ARMORY - CHAKXANAY POLICE", 0.05f, 0.145f, 0.42f, 255, 255, 255);
-                DrawText2D("Up/Down: Halbzhardn | Jump(A/X): Wargirtn", 0.05f, 0.52f, 0.32f, 200, 200, 200);
+                DrawText2D("Previous/Next: Halbzhardn | RB: Wargirtn", 0.05f, 0.52f, 0.32f, 200, 200, 200);
 
                 for (int i = 0; i < totalItems; i++)
                 {
@@ -482,19 +516,19 @@ void ScriptMain()
                     }
                 }
 
-                if (IsControlJustPressed(187) || IsControlJustPressed(33))
+                if (IsControlJustPressed(187) || IsControlJustPressed(33) || IsControlJustPressed(175))
                 {
                     selectedItem++;
                     if (selectedItem >= totalItems) selectedItem = 0;
                 }
 
-                if (IsControlJustPressed(188) || IsControlJustPressed(32))
+                if (IsControlJustPressed(188) || IsControlJustPressed(32) || IsControlJustPressed(174))
                 {
                     selectedItem--;
                     if (selectedItem < 0) selectedItem = totalItems - 1;
                 }
 
-                if (IsControlJustPressed(22) || IsControlJustPressed(201))
+                if (IsControlJustPressed(44) || IsControlJustPressed(22))
                 {
                     if (selectedItem == 0)
                     {
