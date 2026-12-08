@@ -1,5 +1,48 @@
-#include "inc\main.h"
-#include "inc\natives.h"
+#include <windows.h>
+
+// ناساندنی فەنکشنە بنەڕەتییەکانی ScriptHookV بەبێ پێویستبوون بە هیچ فایلێکی دەرەکی
+typedef void(*PresentCallback)(void*);
+extern "C" __declspec(dllimport) void scriptRegister(HMODULE module, void(*LP_SCRIPT_MAIN)());
+extern "C" __declspec(dllimport) void scriptUnregister(HMODULE module);
+extern "C" __declspec(dllimport) void scriptWait(DWORD time);
+extern "C" __declspec(dllimport) void nativeInit(UINT64 hash);
+extern "C" __declspec(dllimport) void nativePush64(UINT64 val);
+extern "C" __declspec(dllimport) PUINT64 nativeCall();
+
+// کۆدی فەنکشنەکانی نەخشەی GTA V (Native Hashes)
+const UINT64 HASH_GET_FIRST_BLIP_INFO_ID = 0x1BEDE233E6CD2A1F;
+const UINT64 HASH_GET_NEXT_BLIP_INFO_ID  = 0x14F96AA50D6FBEA7;
+const UINT64 HASH_DOES_BLIP_EXIST        = 0xA6DB27D19ECBB7DA;
+const UINT64 HASH_SET_BLIP_DISPLAY       = 0x9029B2F3DA924928;
+
+int GetFirstBlipInfoId(int blipSprite)
+{
+    nativeInit(HASH_GET_FIRST_BLIP_INFO_ID);
+    nativePush64(blipSprite);
+    return (int)*nativeCall();
+}
+
+int GetNextBlipInfoId(int blipSprite)
+{
+    nativeInit(HASH_GET_NEXT_BLIP_INFO_ID);
+    nativePush64(blipSprite);
+    return (int)*nativeCall();
+}
+
+bool DoesBlipExist(int blip)
+{
+    nativeInit(HASH_DOES_BLIP_EXIST);
+    nativePush64(blip);
+    return (*nativeCall()) != 0;
+}
+
+void SetBlipDisplay(int blip, int displayId)
+{
+    nativeInit(HASH_SET_BLIP_DISPLAY);
+    nativePush64(blip);
+    nativePush64(displayId);
+    nativeCall();
+}
 
 void ScriptMain()
 {
@@ -16,15 +59,15 @@ void ScriptMain()
                 continue;
             }
 
-            int blip = HUD::GET_FIRST_BLIP_INFO_ID(sprite);
-            while (HUD::DOES_BLIP_EXIST(blip))
+            int blip = GetFirstBlipInfoId(sprite);
+            while (DoesBlipExist(blip))
             {
                 int currentBlip = blip;
-                blip = HUD::GET_NEXT_BLIP_INFO_ID(sprite);
-                HUD::SET_BLIP_DISPLAY(currentBlip, 0);
+                blip = GetNextBlipInfoId(sprite);
+                SetBlipDisplay(currentBlip, 0);
             }
         }
-        WAIT(500);
+        scriptWait(500);
     }
 }
 
