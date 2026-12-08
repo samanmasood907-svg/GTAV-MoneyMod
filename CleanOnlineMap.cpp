@@ -24,9 +24,6 @@ const UINT64 HASH_GET_FIRST_BLIP_INFO_ID           = 0x1BEDE233E6CD2A1F;
 const UINT64 HASH_GET_NEXT_BLIP_INFO_ID            = 0x14F96AA50D6FBEA7;
 const UINT64 HASH_DOES_BLIP_EXIST                  = 0xA6DB27D19ECBB7DA;
 const UINT64 HASH_SET_BLIP_DISPLAY                 = 0x9029B2F3DA924928;
-const UINT64 HASH_ADD_BLIP_FOR_COORD               = 0x5A039BB0BCA604B6;
-const UINT64 HASH_SET_BLIP_SPRITE                  = 0xDF735600A4696DAF;
-const UINT64 HASH_SET_BLIP_COLOUR                  = 0x03D7FB09E75D6B7E;
 const UINT64 HASH_PLAYER_PED_ID                    = 0xD80958FC74E988A6;
 const UINT64 HASH_GET_ENTITY_COORDS                = 0x3FEF770D40960D5A;
 const UINT64 HASH_SET_ENTITY_COORDS                = 0x06843DA7060A026B;
@@ -57,6 +54,9 @@ const UINT64 HASH_GET_CLOSEST_OBJECT_OF_TYPE       = 0xE143FA2249364369;
 const UINT64 HASH_TASK_START_SCENARIO_AT_POSITION  = 0x142A02425FF02BD9;
 const UINT64 HASH_CLEAR_PED_TASKS                  = 0xE1EF3C1216AFF2CD;
 const UINT64 HASH_IS_ENTITY_DEAD                   = 0x5F9532F3B5CC2551;
+const UINT64 HASH_SET_STATE_OF_CLOSEST_DOOR_OF_TYPE = 0xF82D8F1926A02C3D;
+const UINT64 HASH_DOOR_SYSTEM_SET_DOOR_STATE       = 0x6BAB9442830C7F53;
+const UINT64 HASH_ADD_DOOR_TO_SYSTEM               = 0x6F8838D03D1DC226;
 
 int GetHashKey(const char* str)
 {
@@ -117,8 +117,9 @@ float GetEntityHeading(int entity)
     return UInt64ToFloat(*nativeCall());
 }
 
-void TeleportPlayer(int ped, float x, float y, float z)
+void TeleportPlayer(int ped, float x, float y, float z, float heading)
 {
+    nativeInit(HASH_FREEZE_ENTITY_POSITION); nativePush64(ped); nativePush64(1); nativeCall();
     nativeInit(HASH_SET_ENTITY_COORDS);
     nativePush64(ped);
     nativePush64(FloatToUInt64(x));
@@ -126,6 +127,14 @@ void TeleportPlayer(int ped, float x, float y, float z)
     nativePush64(FloatToUInt64(z));
     nativePush64(0); nativePush64(0); nativePush64(0); nativePush64(1);
     nativeCall();
+
+    nativeInit(HASH_SET_ENTITY_HEADING);
+    nativePush64(ped);
+    nativePush64(FloatToUInt64(heading));
+    nativeCall();
+
+    scriptWait(250);
+    nativeInit(HASH_FREEZE_ENTITY_POSITION); nativePush64(ped); nativePush64(0); nativeCall();
 }
 
 bool IsPlayerDead(int ped)
@@ -158,15 +167,15 @@ void DrawRedMarker(float x, float y, float z)
     nativePush64(FloatToUInt64(z));
     nativePush64(0); nativePush64(0); nativePush64(0);
     nativePush64(0); nativePush64(0); nativePush64(0);
-    nativePush64(FloatToUInt64(1.2f));
-    nativePush64(FloatToUInt64(1.2f));
+    nativePush64(FloatToUInt64(1.1f));
+    nativePush64(FloatToUInt64(1.1f));
     nativePush64(FloatToUInt64(0.8f));
     nativePush64(255); nativePush64(0); nativePush64(0); nativePush64(180);
     nativePush64(0); nativePush64(0); nativePush64(2); nativePush64(0);
     nativePush64(0); nativePush64(0); nativePush64(0);
     nativeCall();
 }
-int SpawnProp(const char* modelName, float x, float y, float z, float heading, bool snapGround)
+int SpawnProp(const char* modelName, float x, float y, float z, float heading, bool snapGround, bool freeze)
 {
     int hash = GetHashKey(modelName);
     nativeInit(HASH_REQUEST_MODEL);
@@ -210,10 +219,41 @@ int SpawnProp(const char* modelName, float x, float y, float z, float heading, b
 
         nativeInit(HASH_FREEZE_ENTITY_POSITION);
         nativePush64(obj);
-        nativePush64(1);
+        nativePush64(freeze ? 1 : 0);
         nativeCall();
     }
     return obj;
+}
+
+void UnlockDoor(const char* modelName, float x, float y, float z)
+{
+    int doorHash = GetHashKey(modelName);
+    nativeInit(HASH_SET_STATE_OF_CLOSEST_DOOR_OF_TYPE);
+    nativePush64(doorHash);
+    nativePush64(FloatToUInt64(x));
+    nativePush64(FloatToUInt64(y));
+    nativePush64(FloatToUInt64(z));
+    nativePush64(0);
+    nativePush64(FloatToUInt64(0.0f));
+    nativePush64(0);
+    nativeCall();
+
+    int sysHash = doorHash + (int)(x * 10) + (int)(y * 10);
+    nativeInit(HASH_ADD_DOOR_TO_SYSTEM);
+    nativePush64(sysHash);
+    nativePush64(doorHash);
+    nativePush64(FloatToUInt64(x));
+    nativePush64(FloatToUInt64(y));
+    nativePush64(FloatToUInt64(z));
+    nativePush64(0); nativePush64(0); nativePush64(0);
+    nativeCall();
+
+    nativeInit(HASH_DOOR_SYSTEM_SET_DOOR_STATE);
+    nativePush64(sysHash);
+    nativePush64(0);
+    nativePush64(0);
+    nativePush64(1);
+    nativeCall();
 }
 
 void GiveWeapon(int ped, const char* weaponName, int ammo)
@@ -309,70 +349,37 @@ int FindNearestChair(float px, float py, float pz, float* outX, float* outY, flo
     return 0;
 }
 
-void BuildBeachPoliceStation()
+void BuildRoofJailCells()
 {
-    float bx = -1325.0f;
-    float by = -1530.0f;
-    float bz = 4.35f;
-
-    SpawnProp("prop_container_01a", bx - 12.0f, by + 6.0f, bz, 0.0f, true);
-    SpawnProp("prop_container_01a", bx - 12.0f, by - 6.0f, bz, 0.0f, true);
-    SpawnProp("prop_container_01mb", bx + 12.0f, by + 6.0f, bz, 180.0f, true);
-    SpawnProp("prop_container_01mb", bx + 12.0f, by - 6.0f, bz, 180.0f, true);
-
-    SpawnProp("prop_const_fence02b", bx - 15.0f, by + 12.0f, bz, 0.0f, true);
-    SpawnProp("prop_const_fence02b", bx - 5.0f,  by + 12.0f, bz, 0.0f, true);
-    SpawnProp("prop_const_fence02b", bx + 5.0f,  by + 12.0f, bz, 0.0f, true);
-    SpawnProp("prop_const_fence02b", bx + 15.0f, by + 12.0f, bz, 0.0f, true);
-
-    SpawnProp("prop_office_desk_01", bx - 4.0f, by + 4.0f, bz, 180.0f, true);
-    SpawnProp("prop_off_chair_04",   bx - 4.0f, by + 5.2f, bz, 180.0f, true);
-    SpawnProp("prop_laptop_01a",     bx - 4.0f, by + 4.0f, bz + 0.75f, 180.0f, false);
-
-    SpawnProp("prop_office_desk_01", bx + 4.0f, by + 4.0f, bz, 180.0f, true);
-    SpawnProp("prop_off_chair_04",   bx + 4.0f, by + 5.2f, bz, 180.0f, true);
-    SpawnProp("prop_laptop_01a",     bx + 4.0f, by + 4.0f, bz + 0.75f, 180.0f, false);
-
-    SpawnProp("v_ilev_ph_bench", bx - 6.0f, by - 3.0f, bz, 0.0f, true);
-    SpawnProp("v_ilev_ph_bench", bx + 6.0f, by - 3.0f, bz, 0.0f, true);
+    float rx = 463.0f;
+    float ry = -995.0f;
+    float rz = 43.69f;
 
     for (int c = 0; c < 3; c++)
     {
-        float cellX = bx - 8.0f + (c * 4.5f);
-        float cellY = by + 9.5f;
-        SpawnProp("prop_fnclink_03gate5", cellX, cellY - 1.5f, bz, 0.0f, true);
-        SpawnProp("prop_fnclink_03e",     cellX - 2.0f, cellY, bz, 90.0f, true);
-        SpawnProp("prop_fnclink_03e",     cellX + 2.0f, cellY, bz, 90.0f, true);
-        SpawnProp("v_res_tt_bed",         cellX, cellY + 0.5f, bz, 0.0f, true);
+        float cx = rx + (c * 3.8f);
+        float cy = ry - 4.0f;
+
+        SpawnProp("prop_fnclink_03e",     cx, cy - 1.8f, rz, 0.0f, true, true);
+        SpawnProp("prop_fnclink_03e",     cx - 1.8f, cy, rz, 90.0f, true, true);
+        SpawnProp("prop_fnclink_03e",     cx + 1.8f, cy, rz, 90.0f, true, true);
+        SpawnProp("prop_fnclink_03gate5", cx, cy + 1.8f, rz, 0.0f, true, false);
+        SpawnProp("prop_const_fence02b",  cx, cy, rz + 2.6f, 0.0f, false, true);
+        SpawnProp("v_res_tt_bed",         cx, cy - 0.5f, rz, 0.0f, true, true);
     }
 
-    SpawnProp("prop_table_04",     bx + 8.0f, by + 8.0f, bz, 0.0f, true);
-    SpawnProp("prop_off_chair_01", bx + 8.0f, by + 9.2f, bz, 180.0f, true);
-    SpawnProp("prop_off_chair_01", bx + 8.0f, by + 6.8f, bz, 0.0f, true);
-
-    SpawnProp("prop_box_ammo04a",  bx - 9.0f, by + 1.0f, bz, 90.0f, true);
-    SpawnProp("prop_gun_case_01",  bx - 9.0f, by + 1.0f, bz + 0.6f, 90.0f, false);
-
-    SpawnProp("prop_helipad_01",      bx + 26.0f, by, bz - 0.1f, 0.0f, true);
-    SpawnProp("prop_parking_wand_01", bx - 20.0f, by - 5.0f, bz, 0.0f, true);
-    SpawnProp("prop_parking_wand_01", bx - 20.0f, by + 5.0f, bz, 0.0f, true);
-    SpawnProp("prop_barrier_work05",  bx - 16.0f, by - 10.0f, bz, 0.0f, true);
-    SpawnProp("prop_barrier_work05",  bx + 16.0f, by - 10.0f, bz, 0.0f, true);
+    SpawnProp("prop_office_desk_01", rx + 3.8f, ry + 2.5f, rz, 180.0f, true, true);
+    SpawnProp("prop_off_chair_04",   rx + 3.8f, ry + 3.7f, rz, 180.0f, true, true);
 }
 void ScriptMain()
 {
     int timer = 0;
-    bool stationBuilt = false;
-    bool blipCreated = false;
+    bool roofJailBuilt = false;
     bool armoryMenuOpen = false;
     int selectedItem = 0;
     bool isSitting = false;
     int sitCooldown = 0;
     bool wasDead = false;
-
-    float stationX = -1325.0f;
-    float stationY = -1530.0f;
-    float stationZ = 4.35f;
 
     const char* armoryNames[] = {
         "1. Full Police Kit (Hamw Chakakan + Qalxan)",
@@ -399,42 +406,49 @@ void ScriptMain()
         {
             scriptWait(800);
             player = PlayerPedId();
-            TeleportPlayer(player, stationX, stationY - 2.0f, stationZ);
-            nativeInit(HASH_SET_ENTITY_HEADING); nativePush64(player); nativePush64(FloatToUInt64(0.0f)); nativeCall();
+            TeleportPlayer(player, 441.5f, -982.0f, 30.69f, 270.0f);
             nativeInit(HASH_SET_ENTITY_HEALTH); nativePush64(player); nativePush64(200); nativeCall();
-            stationBuilt = false;
             wasDead = false;
         }
 
-        if (!blipCreated)
+        if (GetDistance(px, py, pz, 450.0f, -985.0f, 35.0f) < 120.0f)
         {
-            nativeInit(HASH_ADD_BLIP_FOR_COORD);
-            nativePush64(FloatToUInt64(stationX));
-            nativePush64(FloatToUInt64(stationY));
-            nativePush64(FloatToUInt64(stationZ));
-            int pdBlip = (int)*nativeCall();
-
-            if (pdBlip != 0)
+            if (!roofJailBuilt)
             {
-                nativeInit(HASH_SET_BLIP_SPRITE); nativePush64(pdBlip); nativePush64(60); nativeCall();
-                nativeInit(HASH_SET_BLIP_COLOUR); nativePush64(pdBlip); nativePush64(3); nativeCall();
-                blipCreated = true;
-            }
-        }
-        if (GetDistance(px, py, pz, stationX, stationY, stationZ) < 180.0f)
-        {
-            if (!stationBuilt)
-            {
-                BuildBeachPoliceStation();
-                stationBuilt = true;
+                BuildRoofJailCells();
+                roofJailBuilt = true;
             }
 
-            float armoryX = stationX - 8.2f;
-            float armoryY = stationY + 1.0f;
-            float armoryZ = stationZ - 0.8f;
+            UnlockDoor("v_ilev_ph_door01", 434.74f, -980.61f, 30.83f);
+            UnlockDoor("v_ilev_ph_door002", 434.74f, -983.21f, 30.83f);
+            UnlockDoor("v_ilev_ph_gendoor004", 449.69f, -986.46f, 30.68f);
+            UnlockDoor("v_ilev_ph_gendoor002", 447.23f, -980.63f, 30.68f);
+            UnlockDoor("v_ilev_ph_gendoor005", 443.97f, -989.03f, 30.68f);
+            UnlockDoor("v_ilev_ph_gendoor005", 445.37f, -988.70f, 30.68f);
+            UnlockDoor("v_ilev_ph_gendoor003", 452.62f, -982.84f, 30.68f);
+            UnlockDoor("v_ilev_rc_door2", 450.10f, -985.73f, 30.83f);
+            UnlockDoor("v_ilev_gtdoor", 464.36f, -984.67f, 43.83f);
+
+            DrawRedMarker(434.7f, -981.9f, 29.7f);
+            DrawRedMarker(435.8f, -981.9f, 29.7f);
+
+            if (GetDistance(px, py, pz, 434.7f, -981.9f, 30.6f) < 1.3f)
+                TeleportPlayer(player, 437.5f, -981.9f, 30.69f, 270.0f);
+
+            if (GetDistance(px, py, pz, 435.8f, -981.9f, 30.6f) < 1.3f)
+                TeleportPlayer(player, 432.5f, -981.9f, 30.7f, 90.0f);
+
+            DrawRedMarker(451.8f, -985.3f, 29.7f);
+            if (GetDistance(px, py, pz, 451.8f, -985.3f, 30.6f) < 1.1f)
+                TeleportPlayer(player, 466.8f, -990.0f, 43.69f, 180.0f);
+
+            DrawRedMarker(466.8f, -988.0f, 42.7f);
+            if (GetDistance(px, py, pz, 466.8f, -988.0f, 43.69f) < 1.1f)
+                TeleportPlayer(player, 450.0f, -985.3f, 30.69f, 90.0f);
+            float armoryX = 452.2f, armoryY = -980.1f, armoryZ = 29.7f;
             DrawRedMarker(armoryX, armoryY, armoryZ);
 
-            if (GetDistance(px, py, pz, armoryX, armoryY, stationZ) < 1.5f)
+            if (GetDistance(px, py, pz, armoryX, armoryY, 30.6f) < 1.3f)
                 armoryMenuOpen = true;
             else
                 armoryMenuOpen = false;
@@ -507,7 +521,7 @@ void ScriptMain()
         }
         else
         {
-            stationBuilt = false;
+            roofJailBuilt = false;
         }
 
         if (sitCooldown > 0) sitCooldown--;
