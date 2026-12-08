@@ -8,7 +8,6 @@ extern "C" __declspec(dllimport) void nativeInit(UINT64 hash);
 extern "C" __declspec(dllimport) void nativePush64(UINT64 val);
 extern "C" __declspec(dllimport) PUINT64 nativeCall();
 
-// گۆڕینی ژمارەی دەشەری (float) بۆ جۆری گونجاو لەگەڵ ScriptHookV
 UINT64 FloatToUInt64(float val)
 {
     UINT64 res = 0;
@@ -33,8 +32,17 @@ const UINT64 HASH_SET_ENTITY_HEADING               = 0x8E2530AA8ADA980E;
 const UINT64 HASH_GET_DISTANCE_BETWEEN_COORDS      = 0xF1B760881820C952;
 const UINT64 HASH_DRAW_MARKER                      = 0x28477EC23D892089;
 const UINT64 HASH_SET_STATE_OF_CLOSEST_DOOR_OF_TYPE = 0xF82D8F1926A02C3D;
+const UINT64 HASH_DOOR_SYSTEM_SET_DOOR_STATE       = 0x6BAB9442830C7F53;
+const UINT64 HASH_ADD_DOOR_TO_SYSTEM               = 0x6F8838D03D1DC226;
+const UINT64 HASH_GET_HASH_KEY                     = 0xD24D37CC275948CC;
 
-// فەنکشنەکانی نەخشە (Map Blips)
+int GetHashKey(const char* str)
+{
+    nativeInit(HASH_GET_HASH_KEY);
+    nativePush64((UINT64)str);
+    return (int)*nativeCall();
+}
+
 int GetFirstBlipInfoId(int blipSprite)
 {
     nativeInit(HASH_GET_FIRST_BLIP_INFO_ID);
@@ -64,7 +72,6 @@ void SetBlipDisplay(int blip, int displayId)
     nativeCall();
 }
 
-// فەنکشنەکانی یاریزان و دەرگا و بازنە (Player, Doors, Markers)
 int PlayerPedId()
 {
     nativeInit(HASH_PLAYER_PED_ID);
@@ -89,10 +96,7 @@ void SetEntityCoords(int entity, float x, float y, float z)
     nativePush64(FloatToUInt64(x));
     nativePush64(FloatToUInt64(y));
     nativePush64(FloatToUInt64(z));
-    nativePush64(0);
-    nativePush64(0);
-    nativePush64(0);
-    nativePush64(1);
+    nativePush64(0); nativePush64(0); nativePush64(0); nativePush64(1);
     nativeCall();
 }
 
@@ -129,17 +133,16 @@ void DrawRedMarker(float x, float y, float z)
     nativePush64(FloatToUInt64(1.2f));
     nativePush64(FloatToUInt64(1.2f));
     nativePush64(FloatToUInt64(0.8f));
-    nativePush64(255);
-    nativePush64(0);
-    nativePush64(0);
-    nativePush64(180);
+    nativePush64(255); nativePush64(0); nativePush64(0); nativePush64(180);
     nativePush64(0); nativePush64(0); nativePush64(2); nativePush64(0);
     nativePush64(0); nativePush64(0); nativePush64(0);
     nativeCall();
 }
 
-void UnlockDoor(int doorHash, float x, float y, float z)
+// فەنکشنی بەهێز بۆ کردنەوەی هەموو جۆرە دەرگایەک لە Mission Row
+void ForceUnlockDoor(int doorHash, float x, float y, float z)
 {
+    // ڕێگای یەکەم: لادانی قفڵی ئاسایی
     nativeInit(HASH_SET_STATE_OF_CLOSEST_DOOR_OF_TYPE);
     nativePush64(doorHash);
     nativePush64(FloatToUInt64(x));
@@ -149,27 +152,56 @@ void UnlockDoor(int doorHash, float x, float y, float z)
     nativePush64(FloatToUInt64(0.0f));
     nativePush64(0);
     nativeCall();
+
+    // ڕێگای دووەم: تۆمارکردنی دەرگاکە لە سیستەمی دەرگاکان و لادانی قفڵی سیستەم (State = 0)
+    int sysHash = doorHash + (int)(x * 10);
+    nativeInit(HASH_ADD_DOOR_TO_SYSTEM);
+    nativePush64(sysHash);
+    nativePush64(doorHash);
+    nativePush64(FloatToUInt64(x));
+    nativePush64(FloatToUInt64(y));
+    nativePush64(FloatToUInt64(z));
+    nativePush64(0);
+    nativePush64(0);
+    nativePush64(0);
+    nativeCall();
+
+    nativeInit(HASH_DOOR_SYSTEM_SET_DOOR_STATE);
+    nativePush64(sysHash);
+    nativePush64(0); // 0 = Unlocked (کراوەیە)
+    nativePush64(0);
+    nativePush64(1);
+    nativeCall();
 }
+
+struct DoorInfo {
+    const char* modelName;
+    float x, y, z;
+};
 
 void ScriptMain()
 {
     int timer = 0;
 
-    // لیستی هەموو دەرگاکانی ناوەوەی Mission Row و زیندانەکان
-    int mrpdDoors[] = {
-        631614199,   // دەرگای سەرەکی 1
-        -131296141,  // دەرگای سەرەکی 2
-        -1320876379, // دەرگای قاوشی زیندانەکان
-        -1033001619, // دەرگای ژووری زیندانی 1
-        -1156020871, // دەرگای ژووری زیندانی 2
-        -1406685646, // دەرگای ژووری زیندانی 3
-        749848321,   // دەرگای گەراج / دواوە
-        185711165,   // دەرگای ڕاڕەو
-        -2023754432, // دەرگای ژووری بەڕێوەبەر
-        -1663022887, // دەرگای سەربان
-        -1591004109, // دەرگای ژێرزەمین
-        -543497392   // دەرگای لێکۆڵینەوە
+    // ناو و شوێنی وردی هەموو دەرگاکانی ناوەوە و زیندانەکانی Mission Row (وێنەکانت)
+    DoorInfo mrpdDoors[] = {
+        {"v_ilev_ph_door01", 434.74f, -980.61f, 30.83f},      // دەرگای سەرەکی لای چەپ
+        {"v_ilev_ph_door002", 434.74f, -983.21f, 30.83f},     // دەرگای سەرەکی لای ڕاست
+        {"v_ilev_ph_gendoor004", 449.69f, -986.46f, 30.68f},  // دەرگای Cells / Briefing (وێنەی 2)
+        {"v_ilev_ph_gendoor002", 447.23f, -980.63f, 30.68f},  // دەرگای Captain's Office (وێنەی 4)
+        {"v_ilev_ph_gendoor005", 443.97f, -989.03f, 30.68f},  // دەرگای Security Notice (وێنەی 3)
+        {"v_ilev_ph_gendoor005", 445.37f, -988.70f, 30.68f},  // دەرگای تەنیشت Security
+        {"v_ilev_rc_door2", 450.10f, -985.73f, 30.83f},       // دەرگای Locker Rooms (وێنەی 1)
+        {"v_ilev_ph_cellgate", 461.80f, -994.40f, 25.06f},    // دەرگای سەرەکی زیندانەکان
+        {"v_ilev_ph_cellgate", 461.80f, -997.65f, 25.06f},    // زیندانی 1
+        {"v_ilev_ph_cellgate", 461.80f, -1001.30f, 25.06f},   // زیندانی 2
+        {"v_ilev_ph_cellgate", 461.80f, -1004.50f, 25.06f},   // زیندانی 3
+        {"v_ilev_ph_gendoor006", 464.12f, -992.26f, 24.91f},  // دەرگای قاوشی خوارەوە
+        {"v_ilev_ph_gendoor006", 463.47f, -1003.53f, 24.91f}, // دەرگای گەراجی خوارەوە
+        {"v_ilev_gtdoor", 464.36f, -984.67f, 43.83f}          // دەرگای سەربان (Helipad)
     };
+
+    int totalDoors = sizeof(mrpdDoors) / sizeof(mrpdDoors[0]);
 
     while (true)
     {
@@ -177,36 +209,35 @@ void ScriptMain()
         float px, py, pz;
         GetEntityCoords(player, &px, &py, &pz);
 
-        // ١. بەشی بنکەی پۆلیسی Mission Row (بازنە سوورەکان و کردنەوەی دەرگاکان)
-        if (GetDistance(px, py, pz, 441.0f, -982.0f, 30.6f) < 100.0f)
+        // ١. بەشی بنکەی پۆلیسی Mission Row
+        if (GetDistance(px, py, pz, 445.0f, -985.0f, 30.6f) < 100.0f)
         {
-            // بازنە سوورەکەی دەرەوە (چوونە ژوورەوە)
+            // بازنە سوورەکەی دەرەوە
             DrawRedMarker(434.7f, -981.9f, 29.7f);
-            // بازنە سوورەکەی ناوەوە (هاتنە دەرەوە)
+            // بازنە سوورەکەی ناوەوە
             DrawRedMarker(435.8f, -981.9f, 29.7f);
 
-            // چوونە ناو بازنەکەی دەرەوە -> دەتباتە ژوورەوە
             if (GetDistance(px, py, pz, 434.7f, -981.9f, 30.6f) < 1.3f)
             {
                 SetEntityCoords(player, 437.5f, -981.9f, 30.6f);
                 SetEntityHeading(player, 270.0f);
             }
 
-            // چوونە ناو بازنەکەی ناوەوە -> دەتهێنێتە دەرەوە
             if (GetDistance(px, py, pz, 435.8f, -981.9f, 30.6f) < 1.3f)
             {
                 SetEntityCoords(player, 432.5f, -981.9f, 30.7f);
                 SetEntityHeading(player, 90.0f);
             }
 
-            // کردنەوەی هەموو دەرگاکانی ناوەوە و زیندانەکان
-            for (int i = 0; i < 12; i++)
+            // کردنەوەی هەموو دەرگاکانی ناو وێنەکان و زیندانەکان
+            for (int i = 0; i < totalDoors; i++)
             {
-                UnlockDoor(mrpdDoors[i], 441.0f, -982.0f, 30.6f);
+                int hash = GetHashKey(mrpdDoors[i].modelName);
+                ForceUnlockDoor(hash, mrpdDoors[i].x, mrpdDoors[i].y, mrpdDoors[i].z);
             }
         }
 
-        // ٢. بەشی پاککردنەوەی نەخشە لە میشنەکان (هەموو نیو چرکە جارێک)
+        // ٢. بەشی پاککردنەوەی نەخشە لە میشنەکان
         timer++;
         if (timer >= 30)
         {
