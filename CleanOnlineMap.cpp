@@ -24,6 +24,9 @@ const UINT64 HASH_GET_FIRST_BLIP_INFO_ID           = 0x1BEDE233E6CD2A1F;
 const UINT64 HASH_GET_NEXT_BLIP_INFO_ID            = 0x14F96AA50D6FBEA7;
 const UINT64 HASH_DOES_BLIP_EXIST                  = 0xA6DB27D19ECBB7DA;
 const UINT64 HASH_SET_BLIP_DISPLAY                 = 0x9029B2F3DA924928;
+const UINT64 HASH_ADD_BLIP_FOR_COORD               = 0x5A039BB0BCA604B6;
+const UINT64 HASH_SET_BLIP_SPRITE                  = 0xDF735600A4696DAF;
+const UINT64 HASH_SET_BLIP_COLOUR                  = 0x03D7FB09E75D6B7E;
 const UINT64 HASH_PLAYER_PED_ID                    = 0xD80958FC74E988A6;
 const UINT64 HASH_GET_ENTITY_COORDS                = 0x3FEF770D40960D5A;
 const UINT64 HASH_SET_ENTITY_COORDS                = 0x06843DA7060A026B;
@@ -31,15 +34,13 @@ const UINT64 HASH_SET_ENTITY_HEADING               = 0x8E2530AA8ADA980E;
 const UINT64 HASH_GET_ENTITY_HEADING               = 0xE83D4F9BA2A38914;
 const UINT64 HASH_GET_DISTANCE_BETWEEN_COORDS      = 0xF1B760881820C952;
 const UINT64 HASH_DRAW_MARKER                      = 0x28477EC23D892089;
-const UINT64 HASH_SET_STATE_OF_CLOSEST_DOOR_OF_TYPE = 0xF82D8F1926A02C3D;
-const UINT64 HASH_DOOR_SYSTEM_SET_DOOR_STATE       = 0x6BAB9442830C7F53;
-const UINT64 HASH_ADD_DOOR_TO_SYSTEM               = 0x6F8838D03D1DC226;
 const UINT64 HASH_GET_HASH_KEY                     = 0xD24D37CC275948CC;
-const UINT64 HASH_REQUEST_IPL                      = 0x41B4893843BBDB74;
-const UINT64 HASH_GET_INTERIOR_AT_COORDS           = 0xB0F7F8663821D9C3;
-const UINT64 HASH_PIN_INTERIOR_IN_MEMORY           = 0x2CA429C029CCF247;
-const UINT64 HASH_REFRESH_INTERIOR                 = 0x41F37C3427C75AE0;
-const UINT64 HASH_ON_ENTER_SP                      = 0xD7C10C4A637992C9;
+const UINT64 HASH_REQUEST_MODEL                    = 0x963D27A58DF860AC;
+const UINT64 HASH_HAS_MODEL_LOADED                 = 0x98A4EB5D89A0C952;
+const UINT64 HASH_CREATE_OBJECT_NO_OFFSET          = 0x9A294B2138ABB884;
+const UINT64 HASH_FREEZE_ENTITY_POSITION           = 0x428CA6DBD1094446;
+const UINT64 HASH_SET_ENTITY_ROTATION              = 0x8524A8B0171D5E07;
+const UINT64 HASH_PLACE_OBJECT_ON_GROUND_PROPERLY  = 0x58A850EAEE20FAA3;
 const UINT64 HASH_GIVE_WEAPON_TO_PED               = 0xBF0FD6E56C964FCB;
 const UINT64 HASH_SET_PED_ARMOUR                   = 0xCEA04D83135264CC;
 const UINT64 HASH_SET_ENTITY_HEALTH                = 0x6B76DC1F3AE6E6A3;
@@ -53,9 +54,9 @@ const UINT64 HASH_END_TEXT_COMMAND_DISPLAY_TEXT    = 0xCD015E5BB0D96A57;
 const UINT64 HASH_IS_CONTROL_JUST_PRESSED          = 0x580417101DDB492F;
 const UINT64 HASH_DISABLE_CONTROL_ACTION           = 0xFE99B66D079CF6BC;
 const UINT64 HASH_GET_CLOSEST_OBJECT_OF_TYPE       = 0xE143FA2249364369;
-const UINT64 HASH_FREEZE_ENTITY_POSITION           = 0x428CA6DBD1094446;
 const UINT64 HASH_TASK_START_SCENARIO_AT_POSITION  = 0x142A02425FF02BD9;
 const UINT64 HASH_CLEAR_PED_TASKS                  = 0xE1EF3C1216AFF2CD;
+const UINT64 HASH_IS_ENTITY_DEAD                   = 0x5F9532F3B5CC2551;
 
 int GetHashKey(const char* str)
 {
@@ -63,31 +64,6 @@ int GetHashKey(const char* str)
     nativePush64((UINT64)str);
     return (int)*nativeCall();
 }
-
-void RequestIpl(const char* iplName)
-{
-    nativeInit(HASH_REQUEST_IPL);
-    nativePush64((UINT64)iplName);
-    nativeCall();
-}
-void LoadInteriorAtCoords(float x, float y, float z)
-{
-    nativeInit(HASH_GET_INTERIOR_AT_COORDS);
-    nativePush64(FloatToUInt64(x));
-    nativePush64(FloatToUInt64(y));
-    nativePush64(FloatToUInt64(z));
-    int interiorId = (int)*nativeCall();
-    if (interiorId != 0)
-    {
-        nativeInit(HASH_PIN_INTERIOR_IN_MEMORY);
-        nativePush64(interiorId);
-        nativeCall();
-        nativeInit(HASH_REFRESH_INTERIOR);
-        nativePush64(interiorId);
-        nativeCall();
-    }
-}
-
 int GetFirstBlipInfoId(int blipSprite)
 {
     nativeInit(HASH_GET_FIRST_BLIP_INFO_ID);
@@ -141,10 +117,10 @@ float GetEntityHeading(int entity)
     return UInt64ToFloat(*nativeCall());
 }
 
-void SetEntityCoords(int entity, float x, float y, float z)
+void TeleportPlayer(int ped, float x, float y, float z)
 {
     nativeInit(HASH_SET_ENTITY_COORDS);
-    nativePush64(entity);
+    nativePush64(ped);
     nativePush64(FloatToUInt64(x));
     nativePush64(FloatToUInt64(y));
     nativePush64(FloatToUInt64(z));
@@ -152,13 +128,14 @@ void SetEntityCoords(int entity, float x, float y, float z)
     nativeCall();
 }
 
-void SetEntityHeading(int entity, float heading)
+bool IsPlayerDead(int ped)
 {
-    nativeInit(HASH_SET_ENTITY_HEADING);
-    nativePush64(entity);
-    nativePush64(FloatToUInt64(heading));
-    nativeCall();
+    nativeInit(HASH_IS_ENTITY_DEAD);
+    nativePush64(ped);
+    nativePush64(0);
+    return (*nativeCall()) != 0;
 }
+
 float GetDistance(float x1, float y1, float z1, float x2, float y2, float z2)
 {
     nativeInit(HASH_GET_DISTANCE_BETWEEN_COORDS);
@@ -181,13 +158,62 @@ void DrawRedMarker(float x, float y, float z)
     nativePush64(FloatToUInt64(z));
     nativePush64(0); nativePush64(0); nativePush64(0);
     nativePush64(0); nativePush64(0); nativePush64(0);
-    nativePush64(FloatToUInt64(1.1f));
-    nativePush64(FloatToUInt64(1.1f));
+    nativePush64(FloatToUInt64(1.2f));
+    nativePush64(FloatToUInt64(1.2f));
     nativePush64(FloatToUInt64(0.8f));
     nativePush64(255); nativePush64(0); nativePush64(0); nativePush64(180);
     nativePush64(0); nativePush64(0); nativePush64(2); nativePush64(0);
     nativePush64(0); nativePush64(0); nativePush64(0);
     nativeCall();
+}
+int SpawnProp(const char* modelName, float x, float y, float z, float heading, bool snapGround)
+{
+    int hash = GetHashKey(modelName);
+    nativeInit(HASH_REQUEST_MODEL);
+    nativePush64(hash);
+    nativeCall();
+
+    int tries = 0;
+    while (tries < 50)
+    {
+        nativeInit(HASH_HAS_MODEL_LOADED);
+        nativePush64(hash);
+        if ((*nativeCall()) != 0) break;
+        scriptWait(10);
+        tries++;
+    }
+
+    nativeInit(HASH_CREATE_OBJECT_NO_OFFSET);
+    nativePush64(hash);
+    nativePush64(FloatToUInt64(x));
+    nativePush64(FloatToUInt64(y));
+    nativePush64(FloatToUInt64(z));
+    nativePush64(1); nativePush64(1); nativePush64(0);
+    int obj = (int)*nativeCall();
+
+    if (obj != 0)
+    {
+        nativeInit(HASH_SET_ENTITY_ROTATION);
+        nativePush64(obj);
+        nativePush64(FloatToUInt64(0.0f));
+        nativePush64(FloatToUInt64(0.0f));
+        nativePush64(FloatToUInt64(heading));
+        nativePush64(2); nativePush64(1);
+        nativeCall();
+
+        if (snapGround)
+        {
+            nativeInit(HASH_PLACE_OBJECT_ON_GROUND_PROPERLY);
+            nativePush64(obj);
+            nativeCall();
+        }
+
+        nativeInit(HASH_FREEZE_ENTITY_POSITION);
+        nativePush64(obj);
+        nativePush64(1);
+        nativeCall();
+    }
+    return obj;
 }
 
 void GiveWeapon(int ped, const char* weaponName, int ammo)
@@ -245,52 +271,6 @@ bool IsControlJustPressed(int control)
     nativePush64(control);
     return (*nativeCall()) != 0;
 }
-void ForceUnlockDoor(int doorHash, float x, float y, float z)
-{
-    nativeInit(HASH_SET_STATE_OF_CLOSEST_DOOR_OF_TYPE);
-    nativePush64(doorHash);
-    nativePush64(FloatToUInt64(x));
-    nativePush64(FloatToUInt64(y));
-    nativePush64(FloatToUInt64(z));
-    nativePush64(0);
-    nativePush64(FloatToUInt64(0.0f));
-    nativePush64(0);
-    nativeCall();
-
-    int sysHash = doorHash + (int)(x * 10) + (int)(y * 10);
-    nativeInit(HASH_ADD_DOOR_TO_SYSTEM);
-    nativePush64(sysHash);
-    nativePush64(doorHash);
-    nativePush64(FloatToUInt64(x));
-    nativePush64(FloatToUInt64(y));
-    nativePush64(FloatToUInt64(z));
-    nativePush64(0); nativePush64(0); nativePush64(0);
-    nativeCall();
-
-    nativeInit(HASH_DOOR_SYSTEM_SET_DOOR_STATE);
-    nativePush64(sysHash);
-    nativePush64(0);
-    nativePush64(0);
-    nativePush64(1);
-    nativeCall();
-
-    nativeInit(HASH_GET_CLOSEST_OBJECT_OF_TYPE);
-    nativePush64(FloatToUInt64(x));
-    nativePush64(FloatToUInt64(y));
-    nativePush64(FloatToUInt64(z));
-    nativePush64(FloatToUInt64(2.5f));
-    nativePush64(doorHash);
-    nativePush64(0); nativePush64(0); nativePush64(1);
-    int obj = (int)*nativeCall();
-    if (obj != 0)
-    {
-        nativeInit(HASH_FREEZE_ENTITY_POSITION);
-        nativePush64(obj);
-        nativePush64(0);
-        nativeCall();
-    }
-}
-
 int FindNearestChair(float px, float py, float pz, float* outX, float* outY, float* outZ, float* outHeading)
 {
     const char* chairModels[] = {
@@ -321,7 +301,6 @@ int FindNearestChair(float px, float py, float pz, float* outX, float* outY, flo
             nativePush64(obj);
             nativePush64(1);
             nativeCall();
-
             GetEntityCoords(obj, outX, outY, outZ);
             *outHeading = GetEntityHeading(obj);
             return obj;
@@ -330,44 +309,70 @@ int FindNearestChair(float px, float py, float pz, float* outX, float* outY, flo
     return 0;
 }
 
-struct DoorInfo {
-    const char* modelName;
-    float x, y, z;
-};
+void BuildBeachPoliceStation()
+{
+    float bx = -1325.0f;
+    float by = -1530.0f;
+    float bz = 4.35f;
+
+    SpawnProp("prop_container_01a", bx - 12.0f, by + 6.0f, bz, 0.0f, true);
+    SpawnProp("prop_container_01a", bx - 12.0f, by - 6.0f, bz, 0.0f, true);
+    SpawnProp("prop_container_01mb", bx + 12.0f, by + 6.0f, bz, 180.0f, true);
+    SpawnProp("prop_container_01mb", bx + 12.0f, by - 6.0f, bz, 180.0f, true);
+
+    SpawnProp("prop_const_fence02b", bx - 15.0f, by + 12.0f, bz, 0.0f, true);
+    SpawnProp("prop_const_fence02b", bx - 5.0f,  by + 12.0f, bz, 0.0f, true);
+    SpawnProp("prop_const_fence02b", bx + 5.0f,  by + 12.0f, bz, 0.0f, true);
+    SpawnProp("prop_const_fence02b", bx + 15.0f, by + 12.0f, bz, 0.0f, true);
+
+    SpawnProp("prop_office_desk_01", bx - 4.0f, by + 4.0f, bz, 180.0f, true);
+    SpawnProp("prop_off_chair_04",   bx - 4.0f, by + 5.2f, bz, 180.0f, true);
+    SpawnProp("prop_laptop_01a",     bx - 4.0f, by + 4.0f, bz + 0.75f, 180.0f, false);
+
+    SpawnProp("prop_office_desk_01", bx + 4.0f, by + 4.0f, bz, 180.0f, true);
+    SpawnProp("prop_off_chair_04",   bx + 4.0f, by + 5.2f, bz, 180.0f, true);
+    SpawnProp("prop_laptop_01a",     bx + 4.0f, by + 4.0f, bz + 0.75f, 180.0f, false);
+
+    SpawnProp("v_ilev_ph_bench", bx - 6.0f, by - 3.0f, bz, 0.0f, true);
+    SpawnProp("v_ilev_ph_bench", bx + 6.0f, by - 3.0f, bz, 0.0f, true);
+
+    for (int c = 0; c < 3; c++)
+    {
+        float cellX = bx - 8.0f + (c * 4.5f);
+        float cellY = by + 9.5f;
+        SpawnProp("prop_fnclink_03gate5", cellX, cellY - 1.5f, bz, 0.0f, true);
+        SpawnProp("prop_fnclink_03e",     cellX - 2.0f, cellY, bz, 90.0f, true);
+        SpawnProp("prop_fnclink_03e",     cellX + 2.0f, cellY, bz, 90.0f, true);
+        SpawnProp("v_res_tt_bed",         cellX, cellY + 0.5f, bz, 0.0f, true);
+    }
+
+    SpawnProp("prop_table_04",     bx + 8.0f, by + 8.0f, bz, 0.0f, true);
+    SpawnProp("prop_off_chair_01", bx + 8.0f, by + 9.2f, bz, 180.0f, true);
+    SpawnProp("prop_off_chair_01", bx + 8.0f, by + 6.8f, bz, 0.0f, true);
+
+    SpawnProp("prop_box_ammo04a",  bx - 9.0f, by + 1.0f, bz, 90.0f, true);
+    SpawnProp("prop_gun_case_01",  bx - 9.0f, by + 1.0f, bz + 0.6f, 90.0f, false);
+
+    SpawnProp("prop_helipad_01",      bx + 26.0f, by, bz - 0.1f, 0.0f, true);
+    SpawnProp("prop_parking_wand_01", bx - 20.0f, by - 5.0f, bz, 0.0f, true);
+    SpawnProp("prop_parking_wand_01", bx - 20.0f, by + 5.0f, bz, 0.0f, true);
+    SpawnProp("prop_barrier_work05",  bx - 16.0f, by - 10.0f, bz, 0.0f, true);
+    SpawnProp("prop_barrier_work05",  bx + 16.0f, by - 10.0f, bz, 0.0f, true);
+}
 void ScriptMain()
 {
     int timer = 0;
-    bool interiorLoaded = false;
+    bool stationBuilt = false;
+    bool blipCreated = false;
     bool armoryMenuOpen = false;
     int selectedItem = 0;
     bool isSitting = false;
     int sitCooldown = 0;
+    bool wasDead = false;
 
-    nativeInit(HASH_ON_ENTER_SP);
-    nativeCall();
-    RequestIpl("v_policehub");
-    RequestIpl("rc12b_default");
-
-    DoorInfo mrpdDoors[] = {
-        {"v_ilev_ph_door01", 434.74f, -980.61f, 30.83f},
-        {"v_ilev_ph_door002", 434.74f, -983.21f, 30.83f},
-        {"v_ilev_ph_gendoor004", 449.69f, -986.46f, 30.68f},
-        {"v_ilev_ph_gendoor002", 447.23f, -980.63f, 30.68f},
-        {"v_ilev_ph_gendoor005", 443.97f, -989.03f, 30.68f},
-        {"v_ilev_ph_gendoor005", 445.37f, -988.70f, 30.68f},
-        {"v_ilev_ph_gendoor003", 452.62f, -982.84f, 30.68f},
-        {"v_ilev_rc_door2", 450.10f, -985.73f, 30.83f},
-        {"v_ilev_ph_cellgate", 461.80f, -994.40f, 25.06f},
-        {"v_ilev_ph_cellgate", 461.80f, -997.65f, 25.06f},
-        {"v_ilev_ph_cellgate", 461.80f, -1001.30f, 25.06f},
-        {"v_ilev_ph_cellgate", 461.80f, -1004.50f, 25.06f},
-        {"v_ilev_ph_gendoor006", 464.12f, -992.26f, 24.91f},
-        {"v_ilev_ph_gendoor006", 463.47f, -1003.53f, 24.91f},
-        {"v_ilev_ph_gendoor005", 453.08f, -983.18f, 30.68f},
-        {"v_ilev_gtdoor", 464.36f, -984.67f, 43.83f}
-    };
-
-    int totalDoors = sizeof(mrpdDoors) / sizeof(mrpdDoors[0]);
+    float stationX = -1325.0f;
+    float stationY = -1530.0f;
+    float stationZ = 4.35f;
 
     const char* armoryNames[] = {
         "1. Full Police Kit (Hamw Chakakan + Qalxan)",
@@ -386,108 +391,50 @@ void ScriptMain()
         float px, py, pz;
         GetEntityCoords(player, &px, &py, &pz);
 
-        if (sitCooldown > 0) sitCooldown--;
-
-        if (!armoryMenuOpen)
+        if (IsPlayerDead(player))
         {
-            if (!isSitting && sitCooldown == 0)
+            wasDead = true;
+        }
+        else if (wasDead)
+        {
+            scriptWait(800);
+            player = PlayerPedId();
+            TeleportPlayer(player, stationX, stationY - 2.0f, stationZ);
+            nativeInit(HASH_SET_ENTITY_HEADING); nativePush64(player); nativePush64(FloatToUInt64(0.0f)); nativeCall();
+            nativeInit(HASH_SET_ENTITY_HEALTH); nativePush64(player); nativePush64(200); nativeCall();
+            stationBuilt = false;
+            wasDead = false;
+        }
+
+        if (!blipCreated)
+        {
+            nativeInit(HASH_ADD_BLIP_FOR_COORD);
+            nativePush64(FloatToUInt64(stationX));
+            nativePush64(FloatToUInt64(stationY));
+            nativePush64(FloatToUInt64(stationZ));
+            int pdBlip = (int)*nativeCall();
+
+            if (pdBlip != 0)
             {
-                float cx, cy, cz, cheading;
-                int chair = FindNearestChair(px, py, pz, &cx, &cy, &cz, &cheading);
-                if (chair != 0)
-                {
-                    DrawRect(0.50f, 0.92f, 0.28f, 0.04f, 0, 0, 0, 160);
-                    DrawText2D("Press [RB] to sit on chair", 0.39f, 0.905f, 0.38f, 255, 255, 255);
-
-                    if (IsControlJustPressed(44))
-                    {
-                        float sitHeading = cheading + 180.0f;
-                        if (sitHeading >= 360.0f) sitHeading -= 360.0f;
-
-                        nativeInit(HASH_CLEAR_PED_TASKS);
-                        nativePush64(player);
-                        nativeCall();
-
-                        nativeInit(HASH_TASK_START_SCENARIO_AT_POSITION);
-                        nativePush64(player);
-                        nativePush64((UINT64)"PROP_HUMAN_SEAT_CHAIR_MP_PLAYER");
-                        nativePush64(FloatToUInt64(cx));
-                        nativePush64(FloatToUInt64(cy));
-                        nativePush64(FloatToUInt64(cz + 0.45f));
-                        nativePush64(FloatToUInt64(sitHeading));
-                        nativePush64(0); nativePush64(0); nativePush64(1);
-                        nativeCall();
-                        isSitting = true;
-                        sitCooldown = 30;
-                    }
-                }
-            }
-            else if (isSitting)
-            {
-                DrawRect(0.50f, 0.92f, 0.30f, 0.04f, 0, 0, 0, 160);
-                DrawText2D("Press [Jump] to stand up", 0.39f, 0.905f, 0.38f, 255, 220, 50);
-
-                if (IsControlJustPressed(22))
-                {
-                    nativeInit(HASH_CLEAR_PED_TASKS);
-                    nativePush64(player);
-                    nativeCall();
-                    isSitting = false;
-                    sitCooldown = 40;
-                }
+                nativeInit(HASH_SET_BLIP_SPRITE); nativePush64(pdBlip); nativePush64(60); nativeCall();
+                nativeInit(HASH_SET_BLIP_COLOUR); nativePush64(pdBlip); nativePush64(3); nativeCall();
+                blipCreated = true;
             }
         }
-        if (GetDistance(px, py, pz, 450.0f, -990.0f, 28.0f) < 100.0f)
+        if (GetDistance(px, py, pz, stationX, stationY, stationZ) < 180.0f)
         {
-            if (!interiorLoaded)
+            if (!stationBuilt)
             {
-                RequestIpl("v_policehub");
-                LoadInteriorAtCoords(445.0f, -985.0f, 30.6f);
-                LoadInteriorAtCoords(460.0f, -995.0f, 24.9f);
-                LoadInteriorAtCoords(450.0f, -985.0f, 35.0f);
-                interiorLoaded = true;
+                BuildBeachPoliceStation();
+                stationBuilt = true;
             }
 
-            DrawRedMarker(434.7f, -981.9f, 29.7f);
-            DrawRedMarker(435.8f, -981.9f, 29.7f);
-
-            if (GetDistance(px, py, pz, 434.7f, -981.9f, 30.6f) < 1.3f)
-            {
-                SetEntityCoords(player, 437.5f, -981.9f, 30.6f);
-                SetEntityHeading(player, 270.0f);
-            }
-
-            if (GetDistance(px, py, pz, 435.8f, -981.9f, 30.6f) < 1.3f)
-            {
-                SetEntityCoords(player, 432.5f, -981.9f, 30.7f);
-                SetEntityHeading(player, 90.0f);
-            }
-
-            DrawRedMarker(453.5f, -984.8f, 29.7f);
-            if (GetDistance(px, py, pz, 453.5f, -984.8f, 30.6f) < 1.2f)
-            {
-                LoadInteriorAtCoords(460.0f, -995.0f, 24.9f);
-                SetEntityCoords(player, 463.8f, -993.0f, 24.9f);
-                SetEntityHeading(player, 180.0f);
-            }
-
-            DrawRedMarker(463.8f, -991.2f, 23.9f);
-            if (GetDistance(px, py, pz, 463.8f, -991.2f, 24.9f) < 1.2f)
-            {
-                SetEntityCoords(player, 451.5f, -984.8f, 30.6f);
-                SetEntityHeading(player, 90.0f);
-            }
-
-            for (int i = 0; i < totalDoors; i++)
-            {
-                int hash = GetHashKey(mrpdDoors[i].modelName);
-                ForceUnlockDoor(hash, mrpdDoors[i].x, mrpdDoors[i].y, mrpdDoors[i].z);
-            }
-
-            float armoryX = 452.2f, armoryY = -980.1f, armoryZ = 29.7f;
+            float armoryX = stationX - 8.2f;
+            float armoryY = stationY + 1.0f;
+            float armoryZ = stationZ - 0.8f;
             DrawRedMarker(armoryX, armoryY, armoryZ);
 
-            if (GetDistance(px, py, pz, armoryX, armoryY, 30.6f) < 1.3f)
+            if (GetDistance(px, py, pz, armoryX, armoryY, stationZ) < 1.5f)
                 armoryMenuOpen = true;
             else
                 armoryMenuOpen = false;
@@ -560,7 +507,53 @@ void ScriptMain()
         }
         else
         {
-            interiorLoaded = false;
+            stationBuilt = false;
+        }
+
+        if (sitCooldown > 0) sitCooldown--;
+        if (!armoryMenuOpen)
+        {
+            if (!isSitting && sitCooldown == 0)
+            {
+                float cx, cy, cz, cheading;
+                int chair = FindNearestChair(px, py, pz, &cx, &cy, &cz, &cheading);
+                if (chair != 0)
+                {
+                    DrawRect(0.50f, 0.92f, 0.28f, 0.04f, 0, 0, 0, 160);
+                    DrawText2D("Press [RB] to sit on chair", 0.39f, 0.905f, 0.38f, 255, 255, 255);
+
+                    if (IsControlJustPressed(44))
+                    {
+                        float sitHeading = cheading + 180.0f;
+                        if (sitHeading >= 360.0f) sitHeading -= 360.0f;
+
+                        nativeInit(HASH_CLEAR_PED_TASKS); nativePush64(player); nativeCall();
+                        nativeInit(HASH_TASK_START_SCENARIO_AT_POSITION);
+                        nativePush64(player);
+                        nativePush64((UINT64)"PROP_HUMAN_SEAT_CHAIR_MP_PLAYER");
+                        nativePush64(FloatToUInt64(cx));
+                        nativePush64(FloatToUInt64(cy));
+                        nativePush64(FloatToUInt64(cz + 0.45f));
+                        nativePush64(FloatToUInt64(sitHeading));
+                        nativePush64(0); nativePush64(0); nativePush64(1);
+                        nativeCall();
+                        isSitting = true;
+                        sitCooldown = 30;
+                    }
+                }
+            }
+            else if (isSitting)
+            {
+                DrawRect(0.50f, 0.92f, 0.30f, 0.04f, 0, 0, 0, 160);
+                DrawText2D("Press [Jump] to stand up", 0.39f, 0.905f, 0.38f, 255, 220, 50);
+
+                if (IsControlJustPressed(22))
+                {
+                    nativeInit(HASH_CLEAR_PED_TASKS); nativePush64(player); nativeCall();
+                    isSitting = false;
+                    sitCooldown = 40;
+                }
+            }
         }
 
         timer++;
